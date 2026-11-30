@@ -24,9 +24,7 @@ in
     ../../modules/nixos/desktop.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/home-network.nix
-    ../../modules/nixos/refind.nix
     ../../modules/nixos/plymouth-tama
-    inputs.lanzaboote.nixosModules.lanzaboote
     inputs.noctalia-ideapad-fan.nixosModules.default
   ];
 
@@ -51,7 +49,7 @@ in
   home-manager.users.henrique.programs.noctalia-ideapad-fan.enable = true;
 
   # unar: free RAR (incl. RAR5) extractor, unlike unfree unrar.
-  # sbctl: manages marvin's Secure Boot keys (see boot.lanzaboote below).
+  # sbctl: manages marvin's Secure Boot keys (see boot.loader.limine below).
   # nvtop: live GPU temperature/usage monitor, NVIDIA-only build.
   # nvidiaOffload: see the let block above.
   environment.systemPackages = [ pkgs.unzip pkgs.unar pkgs.sbctl pkgs.nvtopPackages.nvidia pkgs.bubblewrap pkgs.socat nvidiaOffload ];
@@ -60,52 +58,43 @@ in
   # wholesale-replaced by `nixos-generate-config` output during install,
   # which would silently drop bootloader config if it lived there.
   #
-  # Secure Boot via lanzaboote: it still installs systemd-boot, but signs it
-  # and each generation's UKI with the keys in pkiBundle, so the NixOS
-  # module's own systemd-boot installer has to be off. The other
-  # systemd-boot options (common.nix's consoleMode) are still read by
-  # lanzaboote, into its loader.conf. Keys are created and enrolled by hand
-  # (`sbctl create-keys`, then `sbctl enroll-keys --append --microsoft`
-  # with the firmware in Setup Mode): appending keeps the db/KEK/dbx
-  # Windows Update had installed, Microsoft's keys keep Windows' boot
-  # manager and the NVIDIA GOP option ROM trusted.
+  # Limine: the boot menu (NixOS generations + Windows) and Secure Boot.
+  # The installer signs Limine's EFI binary with the sbctl keys in
+  # /var/lib/sbctl and enrolls the config's BLAKE2b hash into it; the
+  # config carries the hash of every kernel and initrd it boots. So under
+  # Secure Boot nothing unsigned or changed on the ESP gets booted, and the
+  # editor is off (no `init=/bin/sh`). The module asserts all of that.
+  # Keys were created and enrolled by hand (`sbctl create-keys`, then
+  # `sbctl enroll-keys --append --microsoft` with the firmware in Setup
+  # Mode): appending keeps the db/KEK/dbx Windows Update had installed,
+  # Microsoft's keys keep Windows' boot manager and the NVIDIA GOP option
+  # ROM trusted.
   boot.loader.systemd-boot.enable = false;
-  boot.lanzaboote = {
+  boot.loader.timeout = 10;
+  boot.loader.limine = {
     enable = true;
-    pkiBundle = "/var/lib/sbctl";
+    efiSupport = true;
+    secureBoot.enable = true;
+    panicOnChecksumMismatch = true;
+    enableEditor = false;
     # The ESP is only 512M and each initrd is ~210M (the NVIDIA module and
     # its GSP firmware are in it, see boot.initrd.kernelModules below), so
     # only two distinct kernel+initrd pairs fit.
-    configurationLimit = 2;
-  };
-
-  # First boot menu: NixOS (-> systemd-boot's generation list) or
-  # darling-lol (~/codigos/darling-lol-iso, League of Legends on Darling),
-  # installed on the NVMe in place of Windows, with its own ESP and
-  # lanzaboote's systemd-boot, signed with marvin's keys.
-  nexos.refind = {
-    enable = true;
-    otherOs = {
-      name = "League of Legends";
-      esp = "101973e6-f331-42bf-9522-66f629de36dd";
-      loader = "/EFI/systemd/systemd-bootx64.efi";
-      # League of Legends' "L" emblem: the SVG from the official LoL wiki
-      # (wiki.leagueoflegends.com, File:League_of_Legends_icon.svg;
-      # copyrighted to Riot Games), already rendered at 128x128.
-      icon = ../../users/henrique/league-of-legends.png;
+    maxGenerations = 2;
+    # Windows, on the NVMe with its own ESP (~/codigos/win-install).
+    # guid() is that ESP's PARTUUID (FAT has no filesystem GUID). Under
+    # Secure Boot the firmware checks bootmgfw.efi's Microsoft signature.
+    extraEntries = ''
+      /Windows
+        protocol: efi
+        path: guid(99d51625-680e-4ef5-8b28-cb9f99e2cf6d):/EFI/Microsoft/Boot/bootmgfw.efi
+    '';
+    style = {
+      # users/henrique/tama, the original, at 1920x1080 and opaque.
+      wallpapers = [ ../../users/henrique/tama-wallpaper.png ];
+      # The laptop panel's native mode -- the firmware only lights that one up.
+      interface.resolution = "1920x1080";
     };
-    timeout = 10;
-    # The laptop panel's native mode -- the firmware only lights that one up.
-    resolution = "1920x1080";
-    # users/henrique/tama, the original, at 1920x1080 and opaque.
-    background = ../../users/henrique/tama-wallpaper.png;
-    # Tool icons and label font from refind-theme-regular
-    # (github.com/bobafetthotmail/refind-theme-regular, icons/128-48 and
-    # fonts/source-code-pro-extralight-14.png); the selection highlights
-    # are plain rounded squares in the palette's hover color (#2B3240),
-    # since the theme's own light/dark ones washed out the white snowflake
-    # or vanished on the black background.
-    theme = ./refind-theme;
   };
 
   # Boot splash: the firmware's own logo (BGRT, Lenovo's) with a spinning
@@ -168,7 +157,16 @@ in
       wantedBy = [ "multi-user.target" ];
       after = [ "nvidia-persistenced.service" ];
       wants = [ "nvidia-persistenced.service" ];
+      # A driver update changes this unit (new nvidia-smi path), but the
+      # running kernel module stays the old one until a reboot, so the new
+      # nvidia-smi fails with "Driver/library version mismatch" and the
+      # switch fails with it. Leave the cap that's already set alone on a
+      # switch; the next boot applies the new unit.
+      restartIfChanged = false;
       serviceConfig = {
+        # If the unit gets started anyway (it was stopped or failed), skip
+        # it -- not fail -- while the loaded module isn't this driver.
+        ExecCondition = "${pkgs.gnugrep}/bin/grep -qwF ${config.hardware.nvidia.package.version} /proc/driver/nvidia/version";
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = "${smi} -lgc 300,${toString capMhz}";

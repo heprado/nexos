@@ -53,13 +53,6 @@
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-
-    # Secure Boot for marvin (signed UKIs + systemd-boot). Pinned to a
-    # release tag, as upstream recommends, instead of tracking master.
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote/v1.2.0";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs = { self, nixpkgs, home-manager, sops-nix, disko, noctalia-greeter, ... }@inputs: {
@@ -118,7 +111,7 @@
       let
         # Each host is machines/<name>/{configuration,disko-config}.nix
         # plus the modules every host shares. Host-only flake modules (e.g.
-        # marvin's lanzaboote) are imported from that host's
+        # marvin's noctalia-ideapad-fan) are imported from that host's
         # configuration.nix via `inputs`.
         mkHost = name: nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";

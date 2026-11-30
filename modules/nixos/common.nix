@@ -64,8 +64,8 @@
   # marvin talks to it too).
   networking.networkmanager.enable = true;
 
-  # Which boot loader gets installed (plain systemd-boot, or lanzaboote's
-  # signed one) is up to each host; these apply to both.
+  # Which boot loader gets installed is up to each host (marvin: Limine);
+  # these apply to all of them. consoleMode only matters to systemd-boot.
   #
   # The default console mode ("keep") reuses whatever the firmware left set
   # up, which can be just one of the connected monitors (on marvin, the

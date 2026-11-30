@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
-    # Vector graphics, e.g. rEFInd's background (modules/nixos/refind.nix).
+    # Vector graphics, e.g. the boot menu's wallpaper.
     pkgs.inkscape
   ];
 }

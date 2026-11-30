@@ -14,15 +14,15 @@ Umbriel with the [Noctalia](https://docs.noctalia.dev) shell for
 ```
 nexos/
   flake.nix / flake.lock      # inputs (nixpkgs, home-manager, sops-nix, disko, noctalia,
-                              # noctalia-greeter, monitor-settings, helium,
-                              # lanzaboote) and outputs; hosts are built by mkHost
+                              # noctalia-greeter, monitor-settings, helium)
+                              # and outputs; hosts are built by mkHost
   .sops.yaml                  # sops-nix: which age key(s) can decrypt which secrets files
   .gitignore                  # keeps keys/ (private keys) out of git
   COMMANDS.md                 # nrb / nrt / nrs: what each rebuild command does
 
   machines/
     marvin/
-      configuration.nix          # what's specific to this machine: Secure Boot (lanzaboote), rEFInd, NVIDIA PRIME, gaming
+      configuration.nix          # what's specific to this machine: Limine + Secure Boot, NVIDIA PRIME, gaming
       disko-config.nix           # declarative disk partitioning (see below)
       hardware-configuration.nix # hardware-specific bits (CPU, kernel modules) -- NOT filesystems, disko owns those
       facts.nix                  # disk + PRIME bus IDs, written by install.sh
@@ -39,7 +39,6 @@ nexos/
       take-monitor.nix (+ .sh)   # switches shared DDC/CI monitors to whichever host boots
       session-stop-timeout.nix   # 10s (not 90s) for stuck login-session processes on shutdown
       gaming.nix                 # marvin: Steam, Lutris, MangoHud, PCSX2, AppImages via binfmt
-      refind.nix                 # marvin: rEFInd as the NixOS/Windows picker in front of systemd-boot
     home/                     # home-manager modules (per-user environment, not system config)
       cli.nix                    # git, gh, glow, zoxide, the nrb/nrt/nrs commands (COMMANDS.md)
       devcontainers.nix          # devc-load: builds a dev container image and loads it into Podman, on demand
@@ -97,9 +96,9 @@ Every host:
 **marvin** additionally:
 
 - **Desktop**: Umbriel with the Noctalia shell (`modules/nixos/desktop.nix`), and the Noctalia greeter (on greetd) as the login screen. No SSH server.
-- **Dual boot with Windows**, each on its own disk and ESP. **rEFInd** is the first menu (NixOS or Windows); NixOS goes on to systemd-boot's list of generations.
-- **Secure Boot** on, via [lanzaboote](https://github.com/nix-community/lanzaboote). The keys live in `/var/lib/sbctl` (**back that directory up**: without it new generations can't be signed). They were enrolled with `sbctl enroll-keys --append --microsoft` on top of the firmware's existing db/KEK/dbx, so Windows (including its 2023 CA) and the NVIDIA option ROM stay trusted.
-- **ESP is only 512M**, and each initrd is ~210M (the NVIDIA driver is in it), so `boot.lanzaboote.configurationLimit = 2`. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
+- **Dual boot with Windows**, each on its own disk and ESP. **Limine** is the boot menu: NixOS's generations, plus Windows chainloaded from its own ESP.
+- **Secure Boot** on, via [Limine](https://github.com/limine-bootloader/limine)'s NixOS module: Limine's EFI binary is signed with sbctl and carries the hash of its config, which carries the hash of every kernel and initrd (editor off). The keys live in `/var/lib/sbctl` (**back that directory up**: without it new generations can't be signed). They were enrolled with `sbctl enroll-keys --append --microsoft` on top of the firmware's existing db/KEK/dbx, so Windows (including its 2023 CA) and the NVIDIA option ROM stay trusted.
+- **ESP is only 512M**, and each initrd is ~210M (the NVIDIA driver is in it), so `boot.loader.limine.maxGenerations` stays at 2 at most. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
 - **NVIDIA PRIME** offload (GTX 1650 + Intel iGPU); Umbriel renders on Intel, since it can't drive the Intel-wired panel otherwise; fullscreen games reach the NVIDIA-wired HDMI port through direct scanout.
 - **Gaming**: Steam, Lutris, MangoHud, PCSX2. AppImages (e.g. game recomps) run directly, through `appimage-run` via binfmt.
 
