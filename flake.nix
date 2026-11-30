@@ -90,6 +90,10 @@
         path = ./templates/sql;
         description = "Dev container: Postgres (in the container) and sqls";
       };
+      netauto = {
+        path = ./templates/netauto;
+        description = "Dev container: network automation (gnmic, ansible, terraform, pyang) + Claude Code";
+      };
       web = {
         path = ./templates/web;
         description = "Dev container: node, typescript, typescript-language-server, eslint, prettier";
@@ -97,10 +101,18 @@
     };
 
     # The images, built by `devc-load <name>` (each is a script that
-    # streams the image into `podman load`).
+    # streams the image into `podman load`). Their own pkgs, to allow the
+    # unfree packages an image carries (terraform and claude-code, in
+    # netauto) without touching the systems' nixpkgs.
     packages.x86_64-linux = nixpkgs.lib.mapAttrs' (name: img:
       nixpkgs.lib.nameValuePair "devcontainer-${name}" img)
-      (import ./devcontainers/images.nix { pkgs = nixpkgs.legacyPackages.x86_64-linux; });
+      (import ./devcontainers/images.nix {
+        pkgs = import nixpkgs {
+          system = "x86_64-linux";
+          config.allowUnfreePredicate = pkg:
+            builtins.elem (nixpkgs.lib.getName pkg) [ "terraform" "claude-code" ];
+        };
+      });
 
     nixosConfigurations =
       let

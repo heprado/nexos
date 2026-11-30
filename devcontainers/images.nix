@@ -112,6 +112,20 @@ let
            -o "-k /tmp -c listen_addresses=localhost" start
     if [ -n "$fresh" ]; then createdb -h /tmp app; fi
   '';
+
+  # pyang (YANG validator/converter) isn't in nixpkgs: built from PyPI.
+  pyang = pkgs.python3Packages.buildPythonApplication rec {
+    pname = "pyang";
+    version = "2.7.1";
+    pyproject = true;
+    src = pkgs.fetchPypi {
+      inherit pname version;
+      hash = "sha256-zP/uvGeWpGLtb2PoArnWGw8hv2zuCviDYsvaVTSD/jI=";
+    };
+    build-system = [ pkgs.python3Packages.setuptools ];
+    dependencies = [ pkgs.python3Packages.lxml ];
+    doCheck = false;
+  };
 in
 {
   base = mkImage "base" { };
@@ -119,6 +133,32 @@ in
   rust = mkImage "rust" {
     packages = with pkgs; [ rustc cargo clippy rustfmt rust-analyzer gcc pkg-config gnumake ];
     env.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
+  };
+
+  # Network automation (CCNP DC labs), plus Claude Code. The labs
+  # themselves run on the host: containerlab needs root
+  # (modules/home/containerlab.nix).
+  netauto = mkImage "netauto" {
+    packages = with pkgs; [
+      gnmic
+      ansible
+      terraform # unfree (BSL): allowed in flake.nix, for the images only
+      pyang
+      python3
+      claude-code # unfree too, same as the host's (modules/home/ai.nix)
+    ];
+    # Claude Code keeps everything (login, settings, .claude.json) in
+    # CLAUDE_CONFIG_DIR, a volume in the template, so it survives
+    # rebuilding the container. Nix updates it, not its own updater.
+    env = {
+      CLAUDE_CONFIG_DIR = "/home/dev/.claude";
+      DISABLE_AUTOUPDATER = "1";
+    };
+    # Pre-made with dev as owner: a new named volume mounted here is
+    # populated from it, so it's writable by dev.
+    extraCommands = ''
+      mkdir -p home/dev/.claude
+    '';
   };
 
   python = mkImage "python" {

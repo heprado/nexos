@@ -43,6 +43,7 @@ nexos/
     home/                     # home-manager modules (per-user environment, not system config)
       cli.nix                    # git, gh, glow, zoxide, the nrb/nrt/nrs commands (COMMANDS.md)
       devcontainers.nix          # devc-load: builds a dev container image and loads it into Podman, on demand
+      containerlab.nix           # clab / clab-img: containerlab on the host (needs root, via run0)
       chat.nix                   # Telegram, Vesktop (Discord), ZapFast (WhatsApp)
       design.nix                 # Inkscape
       ai.nix                     # Claude Code + its policy (CLAUDE.md)
@@ -66,7 +67,7 @@ nexos/
 
   templates/                  # per-language dev containers, meant to be dropped into OTHER
                               # project repos (not used here) via `nix flake init -t`
-    base/ rust/ python/ c/ sql/ web/   # each: .devcontainer/devcontainer.json
+    base/ rust/ python/ c/ sql/ web/ netauto/   # each: .devcontainer/devcontainer.json
 
   secrets/
     marvin.yaml                # sops-encrypted secrets per host (password hash, ...)
@@ -235,7 +236,8 @@ they cost nothing until a project uses them. Zed opens the project inside
 the container (`use_podman = true` in `modules/home/zed.nix`).
 
 The `templates/` folder holds one per language — `base` (shell + git
-only), `rust`, `python`, `c`, `sql`, `web` (JS/TS) — meant to be dropped
+only), `rust`, `python`, `c`, `sql`, `web` (JS/TS), `netauto` (gnmic,
+ansible, terraform, pyang, Claude Code) — meant to be dropped
 into your *other* project repos, not used inside `nexos` itself.
 
 1. **Drop the template into your project** (once per project):
@@ -271,6 +273,16 @@ survives rebuilding the container.
 `c` has gcc, make, cmake and gdb but no clangd: it would bring ~1.5 GiB
 of libclang/libllvm, and Zed downloads the latest clangd into the
 container by itself.
+
+`netauto` is for network-automation projects (the CCNP DC labs): gnmic,
+ansible (with its collections, `cisco.nxos` included), terraform (unfree,
+allowed for the images only in `flake.nix`), pyang and Claude Code (its
+login and settings live in the `claude-netauto` volume, shared by every
+netauto project, so you log in once). The labs themselves don't
+run in it: containerlab needs root, so it lives on the host
+(`modules/home/containerlab.nix`): `clab deploy -t <topo>.clab.yml` from a
+host terminal elevates with run0 and uses root's Podman, and `clab-img
+<image>` copies an image from your rootless store to root's.
 
 To try an image without Zed: `devc-load rust`, then
 `podman run --rm -it --userns=keep-id localhost/nexos/devcontainer-rust`.
