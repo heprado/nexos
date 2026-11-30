@@ -37,9 +37,21 @@
   # root too.
   environment.systemPackages = [ pkgs.xxd ];
 
-  # nss-cacert fails to build if a name here isn't in its store, so drop
-  # the ones upstream (Mozilla) removes: emSign ECC Root CA - G3, emSign
-  # Root CA - C1 and emSign ECC Root CA - C3 went in nss 3.131.
+  # eMudhra's emSign PKI is compromised (Oct 2026): eight intermediate keys
+  # were recoverable from their public certs. Six are TLS intermediates
+  # under "emSign ECC Root CA - G3", and Sectigo cross-signed them under
+  # "Comodo AAA Services root". Browsers block them via CT/OneCRL, but
+  # curl/Electron/embedded clients that only check the trust anchor don't,
+  # so distrust the roots those chains terminate at:
+  #   - "Comodo AAA Services root": the Sectigo root the compromised
+  #     intermediates were cross-signed under (blunt: distrusts all Sectigo
+  #     certs, not just eMudhra's).
+  #   - "emSign Root CA - G1": eMudhra is phasing out the whole G1
+  #     hierarchy after the incident.
+  # The emSign roots Mozilla already removed (emSign ECC Root CA - G3,
+  # emSign Root CA - C1, emSign ECC Root CA - C3; nss 3.131/3.131.1) are
+  # NOT listed: nss-cacert fails to build when a blacklisted name is no
+  # longer in its store.
   security.pki.caCertificateBlacklist = [
     "Comodo AAA Services root"
     "emSign Root CA - G1"
