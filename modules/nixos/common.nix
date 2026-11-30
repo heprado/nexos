@@ -21,9 +21,11 @@
     experimental-features = [ "nix-command" "flakes" ];
     # Lets `nix run .#update-machines` (flake.nix) copy closures built on
     # another host into this store over SSH: unsigned paths are only
-    # accepted from trusted users. wheel can already sudo, so this grants
-    # nothing new.
-    trusted-users = [ "root" "@wheel" ];
+    # accepted from trusted users. Nobody is in wheel here (henrique
+    # deliberately isn't), so this is root only; don't add @wheel back
+    # without also deciding that wheel members should be able to inject
+    # unsigned store paths.
+    trusted-users = [ "root" ];
   };
 
   # Short alias for this flake itself, so the per-language dev container
