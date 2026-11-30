@@ -5,8 +5,7 @@ then by **user** — each machine gets its own directory under `machines/`,
 and each user gets their own directory under `users/`, so adding a new
 machine or a new user later doesn't require restructuring anything.
 
-Two machines today: **caixa** (terminal-only, reachable over SSH from the local network) and
-**marvin** (laptop, dual-booting Windows with Secure Boot on), which runs
+One machine today: **marvin** (laptop, dual-booting Windows with Secure Boot on), which runs
 Umbriel with the [Noctalia](https://docs.noctalia.dev) shell for
 `henrique`.
 
@@ -22,14 +21,10 @@ nexos/
   COMMANDS.md                 # nrb / nrt / nrs: what each rebuild command does
 
   machines/
-    caixa/
-      configuration.nix          # what's specific to this machine (GPU, remote access, ...)
+    marvin/
+      configuration.nix          # what's specific to this machine: Secure Boot (lanzaboote), rEFInd, NVIDIA PRIME, gaming
       disko-config.nix           # declarative disk partitioning (see below)
       hardware-configuration.nix # hardware-specific bits (CPU, kernel modules) -- NOT filesystems, disko owns those
-    marvin/
-      configuration.nix          # + Secure Boot (lanzaboote), rEFInd, NVIDIA PRIME, gaming
-      disko-config.nix
-      hardware-configuration.nix
       facts.nix                  # disk + PRIME bus IDs, written by install.sh
       install.sh                 # interactive fresh install (see Installing)
 
@@ -40,12 +35,9 @@ nexos/
       unfree.nix                 # nexos.unfree: each module lists the unfree packages it needs
       desktop.nix       # marvin: Umbriel + Noctalia greeter (greetd), audio, bluetooth, GUI home config
       podman-rootless.nix        # rootless Podman (docker alias, socket-activated API)
-      ssh.nix                    # caixa: key-only SSH server, LAN only (no passwords, no root login, fail2ban)
       chrony.nix                 # NTP from NIC.br with NTS
-      lan-isolation.nix          # caixa only: LAN interfaces reach just the gateway, no peer-to-peer traffic
       take-monitor.nix (+ .sh)   # switches shared DDC/CI monitors to whichever host boots
       session-stop-timeout.nix   # 10s (not 90s) for stuck login-session processes on shutdown
-      cloudflared.nix            # caixa: Cloudflare Tunnel (web apps; SSH is refused through it)
       gaming.nix                 # marvin: Steam, Lutris, MangoHud, PCSX2, AppImages via binfmt
       refind.nix                 # marvin: rEFInd as the NixOS/Windows picker in front of systemd-boot
     home/                     # home-manager modules (per-user environment, not system config)
@@ -62,7 +54,7 @@ nexos/
 
   users/
     henrique/
-      default.nix              # NixOS account: shell, groups, SSH authorized_keys, password hash
+      default.nix              # NixOS account: shell, groups, password hash
       home.nix                 # home-manager config for this user, terminal half (every host)
       home-desktop.nix         # GUI half (Umbriel, apps), imported by desktop.nix
 
@@ -77,7 +69,7 @@ nexos/
     base/ rust/ python/ c/ sql/ web/   # each: .devcontainer/devcontainer.json
 
   secrets/
-    caixa.yaml / marvin.yaml   # sops-encrypted secrets per host (password hashes, tunnel credentials, ...)
+    marvin.yaml                # sops-encrypted secrets per host (password hash, ...)
     README.md                  # how the secrets/sops workflow works, in detail
 
   keys/                       # git-ignored. Private keys live here locally: SSH keys, age keys,
@@ -93,21 +85,13 @@ nexos/
 
 ## What's configured
 
-On both machines:
+Every host:
 
 - **Disk** (declared with [disko](https://github.com/nix-community/disko), passphrase asked at boot on the Plymouth splash):
   - **marvin**: LUKS-encrypted btrfs, subvolumes for `/`, `/home`, `/nix`, plus a btrfs-native swapfile.
-  - **caixa**: ZFS pool `zroot` with native encryption (aes-256-gcm) on the pool root, datasets for `/`, `/home`, `/nix`, `/var/lib/db` (8K records, for databases; k3s' `db` StorageClass lives there) and a 1G `reserved`, swap on its own partition re-keyed randomly each boot. One disk today; ZFS so more can join as an array later (`zpool attach` for a mirror). See `machines/caixa/zfs.nix`.
 - **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password).
 - **Podman**: rootless and daemonless, `docker` aliased to it; a per-user Docker-compatible API socket starts on demand.
 - **Secrets**: managed with [sops-nix](https://github.com/Mic92/sops-nix) + `age`; see `secrets/README.md` for the full secrets workflow (rotating keys, adding new secrets, etc).
-
-**caixa** additionally:
-
-- **Terminal only**: no graphical session, greeter or auto-login; just getty on the console.
-- **SSH**: key-only, no password auth, local network only: just marvin, by MAC (`modules/nixos/ssh.nix`, `lan-isolation.nix`). 3 failed attempts and fail2ban bans the address. Refused over loopback, so it can't be reached through the Cloudflare Tunnel (`cloudflared`, outbound-only, kept for web apps such as the lab console; its token is sops-encrypted, see `modules/nixos/cloudflared.nix`).
-- **LAN isolation**: from the local network only the gateway is reachable, in both directions, plus SSH from marvin (`modules/nixos/lan-isolation.nix`).
-- `net.ipv4.ip_forward` on, for Mininet.
 
 **marvin** additionally:
 
@@ -154,7 +138,7 @@ What you change in Noctalia's control center is saved to `~/.local/state/noctali
 
 ## Installing
 
-Either path below ends with the same command (`<host>` is `caixa` or `marvin`):
+Either path below ends with the same command (`<host>` is the machine's name, e.g. `marvin`):
 
 ```sh
 sudo nixos-rebuild switch --flake .#<host>
@@ -175,7 +159,7 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 
 1. **Boot the [NixOS installer ISO](https://nixos.org/download)** on the target machine, get networking up (`ip a`, or `nmtui` if using the graphical ISO).
 
-2. **Confirm the real disk device** with `lsblk`, e.g. `/dev/sda` or `/dev/nvme0n1`. Then edit `machines/caixa/disko-config.nix` and replace the placeholder `device = "/dev/sda";` with the real one. **This step matters — disko wipes whatever device you point it at.**
+2. **Confirm the real disk device** with `lsblk`, e.g. `/dev/sda` or `/dev/nvme0n1`. Then edit `machines/<host>/disko-config.nix` and replace the placeholder `device = "/dev/sda";` with the real one. **This step matters — disko wipes whatever device you point it at.**
 
 3. **Get this repo onto the installer environment** — easiest is cloning it if you have network access:
    ```sh
@@ -195,41 +179,28 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 5. **Run disko** to partition, format, and mount everything declared in `disko-config.nix`:
    ```sh
    nix --extra-experimental-features "nix-command flakes" run github:nix-community/disko -- \
-     --mode disko ./machines/caixa/disko-config.nix
+     --mode disko ./machines/<host>/disko-config.nix
    ```
-   This prompts for the passphrase you want to set (interactive, no keyfile — see `disko-config.nix`): the ZFS pool's on caixa, LUKS on marvin. On caixa, boot the installer with ZFS support (`boot.supportedFilesystems = [ "zfs" ]`, e.g. the stock NixOS ISO) and set any `networking.hostId` there.
+   This prompts for the LUKS passphrase you want to set (interactive, no keyfile — see `disko-config.nix`).
 
 6. **Copy in the age key** now that `/mnt` exists (see step 4's commands).
 
 7. **Generate the real hardware config**, replacing the placeholder:
    ```sh
    nixos-generate-config --no-filesystems --root /mnt
-   cp /mnt/etc/nixos/hardware-configuration.nix machines/caixa/hardware-configuration.nix
+   cp /mnt/etc/nixos/hardware-configuration.nix machines/<host>/hardware-configuration.nix
    ```
    `--no-filesystems` matters — disko already owns `fileSystems`/`swapDevices`; a generated file that redefines them will conflict. Bootloader config (`boot.loader.systemd-boot.enable`, etc.) intentionally lives in `configuration.nix`, not here — this file gets wholesale-replaced by the command above, so anything that mattered would be lost if it lived in this file instead.
 
 8. **Install**:
    ```sh
-   nixos-install --root /mnt --flake .#caixa
+   nixos-install --root /mnt --flake .#<host>
    ```
-   On marvin you'll be prompted for the LUKS passphrase again during install. On caixa the pool is still imported with its key loaded from step 5; run `zpool export zroot` after the install, before rebooting, or the next boot finds it "in use by another system".
+   You'll be prompted for the LUKS passphrase again during install.
 
-9. **Reboot.** From here on, log in as henrique at the physical console (Umbriel on marvin, a plain text console on caixa) or, on caixa, SSH in with the appropriate private key from `keys/`. Clone this repo to `/home/henrique/codigos/nexos` — that's where `nh` (and the Noctalia settings sync) expects it.
+9. **Reboot.** From here on, log in as henrique at the physical console (Umbriel on marvin). Clone this repo to `/home/henrique/codigos/nexos` — that's where `nh` (and the Noctalia settings sync) expects it.
 
-10. **Finish the secrets setup** per `secrets/README.md` if you haven't already — real cloudflared tunnel credentials, real password hashes, etc. should already be in `secrets/<host>.yaml` if you're using a clone of this repo as-is; only the age key placement (step 4/6) is the part that has to happen manually per physical machine.
-
-### Moving caixa from LUKS + btrfs to ZFS
-
-There's no in-place conversion: it's Option A on the same disk, and the disk
-is wiped. Before booting the installer, copy off caixa:
-
-- `/home` (and anything else you care about under `/var/lib`);
-- nothing key-related: `sudo bash machines/caixa/install.sh` generates a new
-  SSH host key and re-encrypts the secrets for it with the admin key (see
-  its header and `secrets/README.md`). SSH clients see a new host key.
-
-Then run it from the installer (Option A's steps, automated). At the first
-boot the Plymouth splash asks for the pool passphrase (`Enter key for zroot`).
+10. **Finish the secrets setup** per `secrets/README.md` if you haven't already — real password hashes, etc. should already be in `secrets/<host>.yaml` if you're using a clone of this repo as-is; only the age key placement (step 4/6) is the part that has to happen manually per physical machine.
 
 ### Option B — Adopting this config on an already-running NixOS system
 
@@ -250,8 +221,6 @@ Use this if the machine already has *some* NixOS installation and you're switchi
    ```sh
    sudo nixos-rebuild switch --flake .#<host>
    ```
-
-   Since this repo's SSH module disables password auth, make sure you have a working key-based session (or physical/console access) *before* this switch takes effect — otherwise you could lock yourself out of SSH access with no way back in except the physical console.
 
 ## Using the dev container templates
 
@@ -315,7 +284,6 @@ You don't need real hardware to sanity-check this flake — evaluate and build i
 
 ```sh
 nix flake check
-nix build '.#nixosConfigurations.caixa.config.system.build.toplevel'
 nix build '.#nixosConfigurations.marvin.config.system.build.toplevel'
 ```
 

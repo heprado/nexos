@@ -2,7 +2,7 @@
 let
   # nh finds the flake via programs.nh.flake (modules/nixos/common.nix) and
   # the output via this machine's hostname, so the same commands are right
-  # on caixa and marvin. It shows what changed (added/removed/updated
+  # on every host. It shows what changed (added/removed/updated
   # packages) after building, and elevates itself only to activate --
   # use `nrs`, not `run0 nrs`. Commands rather than shell aliases so they
   # also work from scripts and coding agents; extra arguments pass
@@ -345,8 +345,8 @@ let
         fi
       fi
 
-      # Each GitHub input costs one API request (its latest commit); the rest
-      # (lab-vms is git) none. GitHub's rate_limit endpoint is free to ask,
+      # Each GitHub input costs one API request (its latest commit); any
+      # other kind none. GitHub's rate_limit endpoint is free to ask,
       # so check the budget before starting rather than run out halfway.
       need=$(jq -r --arg picked "$*" '
         (.nodes) as $n

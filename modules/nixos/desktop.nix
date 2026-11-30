@@ -261,9 +261,9 @@ let
         # carries its own copy on its wrapper's PATH and doesn't need this.
         pkgs.wlr-randr
         # Remote VDI access. The tarball can't be fetched automatically (Citrix's
-        # EULA requires a manual, logged-in download); see the comment on
-        # nixpkgs.config.allowUnfreePredicate in machines/caixa/configuration.nix
-        # and the nix-prefetch-url step described there before this will build.
+        # EULA requires a manual, logged-in download); it needs adding to
+        # nexos.unfree and the nix-prefetch-url step in the message below
+        # before this will build.
         # nixpkgs pins 26.04.0.105, which Citrix has since pulled from their
         # downloads page -- overridden here to the newest build actually
         # available there (gcc11 linuxx64 tarball) instead of nixpkgs's version.
@@ -737,8 +737,8 @@ let
     };
 in
 {
-  # Everything graphical, for the hosts that have a desktop at all (marvin;
-  # caixa is terminal-only). Local physical console only (henrique).
+  # Everything graphical, for the hosts that have a desktop at all
+  # (marvin). Local physical console only (henrique).
   #
   # Uses nixpkgs' packaged Umbriel, so builds hit the binary cache instead of
   # compiling from source. It starts its own bundled Xwayland on demand.

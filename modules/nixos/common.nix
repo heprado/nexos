@@ -1,8 +1,7 @@
 { config, lib, pkgs, self, ... }:
 {
-  # What every host (caixa, marvin) shares -- terminal only. The graphical
-  # desktop (desktop.nix) and the SSH server (ssh.nix) are
-  # imported by the hosts that want them. machines/<name>/configuration.nix
+  # What every host shares -- terminal only. The graphical desktop
+  # (desktop.nix) is imported by the hosts that want it. machines/<name>/configuration.nix
   # only keeps what's specific to that machine.
   imports = [
     ./unfree.nix

@@ -1,6 +1,6 @@
 { ... }:
 {
-  # Terminal-only half, on every host (caixa has no GUI at all). The GUI
+  # Terminal-only half, on every host. The GUI
   # half is home-desktop.nix, imported by modules/nixos/desktop.nix.
   imports = [
     ../../modules/home/cli.nix

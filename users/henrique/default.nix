@@ -25,12 +25,8 @@
     # Root is reached with `su` or run0, both asking root's password.
     extraGroups = [ "dialout" ];
     linger = true;
-    # Local SDDM/console login password (separate from SSH, which stays
-    # key-only). Hash lives in secrets/caixa.yaml under henrique_password_hash.
+    # Local console login password. Hash lives in the host's
+    # secrets/<host>.yaml under henrique_password_hash.
     hashedPasswordFile = config.sops.secrets.henrique_password_hash.path;
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINNEELZAtcyd/g3y1gPjgSaxLlN5BZPilFzPTX6UTS2B henrique@caixa"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICqRQluhE032/ZGjKl69cxqo07F0jqUb8/OJ969EEygB henrique@marvin"
-    ];
   };
 }

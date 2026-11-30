@@ -19,8 +19,8 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/common.nix
-    # No ssh.nix: marvin is a laptop roaming arbitrary Wi-Fi networks and
-    # never needs to accept SSH (it's only a client, to caixa).
+    # No SSH server: marvin is a laptop roaming arbitrary Wi-Fi networks
+    # and never needs to accept SSH.
     ../../modules/nixos/desktop.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/home-network.nix

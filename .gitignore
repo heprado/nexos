@@ -1,7 +1,7 @@
 .claude/
 
-# Private keys — never commit these. Kept locally only, for distribution
-# to each user and for placing on caixa itself.
+# Private keys — never commit these. Kept locally only, for placing on
+# the host they belong to.
 keys/
 
 # Superpowers plugin output (specs, plans) — kept local only.
