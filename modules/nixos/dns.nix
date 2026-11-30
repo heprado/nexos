@@ -21,7 +21,7 @@ in
   # Strict: if TLS to Cloudflare fails, lookups fail -- no plain-text
   # fallback. A captive portal (hotel/airport Wi-Fi login page) won't come
   # up like this; LAN names the router hands out (*.lan) don't resolve
-  # either, though .local via mDNS (avahi) still does.
+  # either, and .local doesn't either (avahi/mDNS is not enabled).
   networking.nameservers = cloudflare;
 
   services.resolved = {

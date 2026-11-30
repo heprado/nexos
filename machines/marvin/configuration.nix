@@ -258,78 +258,16 @@ in
     allowedTCPPorts = [
       # Steam Remote Play.
       27036 27037
-      # WiVRn (Quest 3 streaming, see services.wivrn below).
-      9757
     ];
     allowedUDPPorts = [
       # Steam: peer discovery, Remote Play.
       27036 10400 10401
-      # WiVRn streaming; mDNS, so the headset finds marvin by itself.
-      9757 5353
     ];
     # Steam Remote Play.
     allowedUDPPortRanges = [ { from = 27031; to = 27035; } ];
   };
   programs.steam.remotePlay.openFirewall = lib.mkForce false;
-  services.avahi.openFirewall = false;
 
-  # Meta Quest 3 as a PC VR headset over Wi-Fi: WiVRn's server streams
-  # OpenXR to the WiVRn app on the Quest (from the Meta store), and starts
-  # WayVR (ex wlx-overlay-s) once the headset connects, to see and use the
-  # desktop in VR. Firewall ports are in nexos.homeNetwork above, not
-  # openFirewall. Steam games find the runtime through importOXRRuntimes.
-  services.wivrn = {
-    enable = true;
-    # Started from the launcher instead (desktop entry below): running from
-    # login, it showed a pairing PIN notification at every start and kept
-    # the server published on the network.
-    autoStart = false;
-    # Encodes on the GTX 1650's NVENC. cudaSupport only builds WiVRn's NVENC
-    # encoder, which loads libnvidia-encode from the driver at runtime, so
-    # no CUDA toolkit (nor anything unfree); WiVRn itself builds locally.
-    package = pkgs.wivrn.override { cudaSupport = true; };
-    # Realtime priority (CAP_SYS_NICE) for asynchronous reprojection; drops
-    # the unit's sandboxing, which the capability can't coexist with.
-    highPriority = true;
-    # The server's compositor renders on NVIDIA too, so frames reach NVENC
-    # without a copy from the Intel iGPU (same variables as nvidia-offload).
-    monadoEnvironment = {
-      __NV_PRIME_RENDER_OFFLOAD = "1";
-      __NV_PRIME_RENDER_OFFLOAD_PROVIDER = "NVIDIA-G0";
-      __GLX_VENDOR_LIBRARY_NAME = "nvidia";
-      __VK_LAYER_NV_optimus = "NVIDIA_only";
-    };
-    steam.importOXRRuntimes = true;
-    config = {
-      enable = true;
-      json.application = [ pkgs.wayvr ];
-    };
-  };
-  # The server is a user service; only henrique's session runs it.
-  systemd.user.services.wivrn.unitConfig.ConditionUser = lib.mkForce "henrique";
-  # Replaces WiVRn's own launcher entry (same desktop file ID). That one
-  # opens the dashboard, which can start a server of its own, outside the
-  # unit and so without monadoEnvironment's NVIDIA variables. This starts
-  # the unit first, then opens the dashboard on it.
-  home-manager.users.henrique.xdg.desktopEntries."io.github.wivrn.wivrn" = {
-    name = "WiVRn server";
-    genericName = "WiVRn dashboard";
-    comment = "Play your PC VR games on a standalone headset";
-    icon = "io.github.wivrn.wivrn";
-    exec = toString (pkgs.writeShellScript "wivrn-launch" ''
-      systemctl --user start wivrn.service
-      exec ${config.services.wivrn.package}/bin/wivrn-dashboard
-    '');
-    categories = [ "Network" ];
-    settings.Keywords = "VR;Virtual reality;OpenVR;OpenXR;";
-    actions.stop = {
-      name = "Parar servidor";
-      exec = "systemctl --user stop wivrn.service";
-    };
-  };
-  # WayVR types and clicks on the desktop through /dev/uinput.
-  hardware.uinput.enable = true;
-  users.users.henrique.extraGroups = [ "uinput" ];
   # ~/codigos/compartilhamento-de-video-legal publishes its nginx on
   # 192.168.15.141:443 from rootless Podman, which can only bind ports at or
   # above this. 443 is deliberately NOT in allowedTCP/UDPPorts above: only
