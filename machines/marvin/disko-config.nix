@@ -27,9 +27,9 @@ in
             content = {
               type = "luks";
               name = "cryptroot";
-              settings = {
-                allowDiscards = true;
-              };
+              # allowDiscards stays off (cryptsetup default): TRIM on LUKS
+              # would leak which blocks are in use to anyone with physical
+              # access, weakening the encrypted volume.
               # No keyFile/passwordFile set: this prompts for a passphrase
               # interactively, both when disko formats the disk and at every
               # subsequent boot.
