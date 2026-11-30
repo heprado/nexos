@@ -50,9 +50,9 @@ in
 
   # unar: free RAR (incl. RAR5) extractor, unlike unfree unrar.
   # sbctl: manages marvin's Secure Boot keys (see boot.loader.limine below).
-  # nvtop: live GPU temperature/usage monitor, NVIDIA-only build.
+  # nvtop: live GPU temperature/usage monitor (every GPU family).
   # nvidiaOffload: see the let block above.
-  environment.systemPackages = [ pkgs.unzip pkgs.unar pkgs.sbctl pkgs.nvtopPackages.nvidia pkgs.bubblewrap pkgs.socat nvidiaOffload ];
+  environment.systemPackages = [ pkgs.unzip pkgs.unar pkgs.sbctl pkgs.nvtop pkgs.bubblewrap pkgs.socat nvidiaOffload ];
 
   # Lives here (not hardware-configuration.nix) since that file gets
   # wholesale-replaced by `nixos-generate-config` output during install,
