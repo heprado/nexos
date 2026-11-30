@@ -1,11 +1,6 @@
 { pkgs, ... }:
 let
-  # ntfy.sh topic the phone's ntfy app subscribes to. Anyone who knows the
-  # name can read or post to it, hence the random suffix; it only ever
-  # carries "the channel moved", nothing private.
-  topic = "nexos-unstable-f251b797bba9845e";
-
-  # Tells the desktop (notify-send) and the phone (ntfy) each time Hydra
+  # Tells the desktop (notify-send) each time Hydra
   # advances nixos-unstable, i.e. a new channel release whose packages are
   # in the binary cache -- the moment `nfu` is worth running. The channel
   # URL redirects to its release, named like nixos-26.11pre1113206.f4a03c008967;
@@ -34,13 +29,7 @@ let
       version=''${release#nixos-}
       title="nixos-unstable avançou"
       body="''${version%.*} (''${version##*.}). Hora de rodar o nfu."
-      click="https://github.com/NixOS/nixpkgs/compare/''${last##*.}...''${version##*.}"
 
-      # Phone first: if ntfy fails the release isn't recorded, so the next
-      # tick retries (the desktop may then see it twice).
-      curl -fsS --max-time 30 -o /dev/null \
-        -H "Title: $title" -H "Click: $click" -H "Tags: snowflake" \
-        -d "$body" "https://ntfy.sh/${topic}"
       notify-send --app-name=nexos "$title" "$body" || true
 
       printf '%s\n' "$release" > "$state"
