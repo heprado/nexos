@@ -269,10 +269,13 @@ in
   programs.steam.remotePlay.openFirewall = lib.mkForce false;
 
   # ~/codigos/compartilhamento-de-video-legal publishes its nginx on
-  # 192.168.15.141:443 from rootless Podman, which can only bind ports at or
-  # above this. 443 is deliberately NOT in allowedTCP/UDPPorts above: only
-  # marvin itself (loopback path to its own IP) reaches it, never the LAN.
-  boot.kernel.sysctl."net.ipv4.ip_unprivileged_port_start" = 443;
+  # 192.168.15.141 from rootless Podman. rootless containers can only bind
+  # ports < 1024 by lowering net.ipv4.ip_unprivileged_port_start host-wide,
+  # which would let ANY process bind 443-1023, so keep the kernel default
+  # and bind the container to a high port instead (e.g. 8443); if 443 must
+  # answer, run a privileged redirector (socat/redir) as root. 443 is
+  # deliberately NOT in allowedTCP/UDPPorts above: only marvin itself
+  # (loopback path to its own IP) reaches it, never the LAN.
 
   # Builds aarch64 NixOS systems (~/codigos/nixos-switch, the Switch Lite)
   # through QEMU user emulation, so their packages come from the binary
