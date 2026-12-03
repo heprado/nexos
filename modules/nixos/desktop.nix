@@ -679,10 +679,10 @@ let
 
           "Mod+Left" = "window-focus-left";
           "Mod+Right" = "window-focus-right";
-          # Workspaces are stacked vertically: up/down go to the workspace
-          # above/below (focusing its window), like Mod+Shift+Wheel.
-          "Mod+Up" = "workspace-previous";
-          "Mod+Down" = "workspace-next";
+          # Up/down move focus within a stack first, and only past its top or
+          # bottom go to the workspace above/below, like Mod+Shift+Wheel.
+          "Mod+Up" = "window-focus-or-workspace-up";
+          "Mod+Down" = "window-focus-or-workspace-down";
           "Mod+Shift+Left" = "column-move-left";
           "Mod+Shift+Right" = "column-move-right";
           # Up/down send the window to the workspace above/below.
