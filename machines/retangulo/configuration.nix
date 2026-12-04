@@ -42,16 +42,47 @@ in
   # every account's PATH, not only henrique's. Each guest's first `rex`
   # starts that account's own server, which exits a while after its last
   # session closes (no linger, unlike henrique's).
-  environment.systemPackages = [ inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex ];
+  # sbctl, for the Secure Boot keys (see boot.loader.limine below).
+  environment.systemPackages = [
+    inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex
+    pkgs.sbctl
+  ];
 
   # Lives here (not hardware-configuration.nix) since that file gets
   # wholesale-replaced by `nixos-generate-config` output during install.
-  # No Secure Boot (there's no Windows, and no one at the console).
-  boot.loader.systemd-boot = {
+  #
+  # Limine with Secure Boot, like marvin, against tampering with what sits
+  # unencrypted on the ESP: Limine's EFI binary is signed with this host's
+  # own sbctl keys, and the config enrolled into it carries the BLAKE2b
+  # hash of every kernel and initrd. So an initrd swapped for one that
+  # records the LUKS passphrase (typed remotely, with no one watching the
+  # console) doesn't boot. The module asserts the settings that matter.
+  #
+  # The keys are generated on the first install (autoGenerateKeys) in
+  # /var/lib/sbctl, on the encrypted disk. Enrolling them into the
+  # firmware is done by hand, once, with it in Setup Mode:
+  # `run0 sbctl enroll-keys --microsoft` (Microsoft's keys keep option ROMs
+  # trusted), then Secure Boot on and an admin password in the firmware
+  # setup -- without that password, anyone at the console just turns
+  # Secure Boot off.
+  #
+  # What it doesn't cover: the initrd's SSH host key can still be read off
+  # the ESP, so someone who copied it could pose as the unlock prompt to a
+  # client on the same network. There's no TPM here to tie the unlock to
+  # an untampered boot.
+  boot.loader.systemd-boot.enable = false;
+  boot.loader.limine = {
     enable = true;
-    # The ESP is 1G (disko-config.nix), unlike marvin's 512M, and this
-    # initrd has no NVIDIA driver; 10 generations still fit comfortably.
-    configurationLimit = 10;
+    efiSupport = true;
+    secureBoot = {
+      enable = true;
+      autoGenerateKeys = true;
+    };
+    panicOnChecksumMismatch = true;
+    enableEditor = false;
+    # The ESP is 1G (disko-config.nix) and this initrd is small: 10
+    # generations fit comfortably.
+    maxGenerations = 10;
   };
 
   # Unlocking the disk over the network. The initrd brings up the wired

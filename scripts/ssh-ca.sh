@@ -5,6 +5,7 @@
 #
 #   ssh-ca init                       create the CA and the master key on the stick
 #   ssh-ca mestra                     load the master key (+ certificate) into ssh-agent
+#   ssh-ca reassinar-mestra           re-sign the master key (same key, new certificate)
 #   ssh-ca assinar KEY.pub HOST USER  sign a key for account USER on HOST, for a year
 #   ssh-ca revogar KEY.pub            revoke a key on every host (after a rebuild)
 #
@@ -28,6 +29,10 @@ repo=${NEXOS_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && 
 capub=$repo/ssh/user-ca.pub
 revoked=$repo/ssh/revoked_keys
 validity=+52w
+# What a certificate permits: a terminal and port forwarding (Rex forwards
+# its Unix socket with ssh -L), nothing else -- no agent forwarding, X11
+# or ~/.ssh/rc. The hosts refuse those anyway (modules/nixos/ssh.nix).
+cert_opts=(-O clear -O permit-pty -O permit-port-forwarding)
 
 die() { echo "erro: $*" >&2; exit 1; }
 
@@ -66,7 +71,7 @@ cmd_init() {
   echo ">> assinando a mestra (principal \"henrique\", sem validade) -- pede a senha da CA"
   local ca; ca=$(private_copy "$k/ssh-ca")
   cp "$k/mestra.pub" "$tmp/mestra.pub"
-  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "$tmp/mestra.pub"
+  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${cert_opts[@]}" "$tmp/mestra.pub"
   cp "$tmp/mestra-cert.pub" "$k/mestra-cert.pub"
   mkdir -p "$repo/ssh"
   cp "$k/ssh-ca.pub" "$capub"
@@ -86,6 +91,18 @@ cmd_mestra() {
   ssh-add -t 12h "$key"
 }
 
+cmd_reassinar_mestra() {
+  local k ca; k=$(keys_dir)
+  [[ -f "$k/mestra.pub" ]] || die "$k/mestra.pub não existe (rode 'ssh-ca init')"
+  echo ">> reassinando a mestra (principal \"henrique\", sem validade) -- pede a senha da CA"
+  ca=$(private_copy "$k/ssh-ca")
+  cp "$k/mestra.pub" "$tmp/mestra.pub"
+  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${cert_opts[@]}" "$tmp/mestra.pub"
+  cp "$tmp/mestra-cert.pub" "$k/mestra-cert.pub"
+  ssh-keygen -Lf "$k/mestra-cert.pub" | sed -n '/Serial\|Valid\|Extensions/,$p'
+  echo "Certificado novo em $k/mestra-cert.pub. Recarregue: ssh-add -D; ssh-ca mestra"
+}
+
 cmd_assinar() {
   (( $# == 3 )) || die "uso: ssh-ca assinar CHAVE.pub HOST USUARIO   (HOST: $(hosts | paste -sd' '))"
   local pub=$1 host=$2 user=$3 k ca out guests
@@ -97,7 +114,7 @@ cmd_assinar() {
   [[ "$user" == root ]] && die "root não entra por SSH"
   k=$(keys_dir)
   ca=$(private_copy "$k/ssh-ca")
-  ssh-keygen -q -s "$ca" -I "$user@$host" -n "$user@$host" -V "$validity" -z "$(date +%s)" "$pub"
+  ssh-keygen -q -s "$ca" -I "$user@$host" -n "$user@$host" -V "$validity" -z "$(date +%s)" "${cert_opts[@]}" "$pub"
   out=${pub%.pub}-cert.pub
   ssh-keygen -Lf "$out" | sed -n 's/^ *\(Key ID\|Valid\|Principals\):* */  \1: /p; /Principals/{n;s/^ */    /p}'
   echo "Certificado: $out -- vai junto da chave privada no dispositivo (mesmo nome, -cert.pub)."
@@ -127,6 +144,7 @@ cmd_revogar() {
 case "${1:-}" in
   init) shift; cmd_init "$@" ;;
   mestra) shift; cmd_mestra "$@" ;;
+  reassinar-mestra) shift; cmd_reassinar_mestra "$@" ;;
   assinar) shift; cmd_assinar "$@" ;;
   revogar) shift; cmd_revogar "$@" ;;
   *) awk 'NR > 1 && !/^#/ { exit } NR > 1 { sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 1 ;;

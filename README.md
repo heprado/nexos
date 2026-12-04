@@ -125,9 +125,10 @@ Every host:
 **retangulo** additionally:
 
 - **Rex**: henrique's personal Rex server, a systemd user service kept running by linger, on a Unix socket only. Reach it over SSH: `rex -S ssh://henrique@retangulo`, or `rex hosts add retangulo ssh://henrique@retangulo` once. Logs: `journalctl --user -u rex`. `nix flake update rex` moves to the newest stable release.
-- **SSH** (`modules/nixos/ssh.nix`): henrique by the master key, plus one account per other key; certificates from the nexos SSH CA only (see [SSH keys](#ssh-keys)), post-quantum key exchange only (OpenSSH >= 9.9), fail2ban after 3 failures. sops-nix decrypts with its own post-quantum age key, like marvin.
+- **SSH** (`modules/nixos/ssh.nix`): henrique by the master key, plus one account per other key; certificates from the nexos SSH CA only, never `~/.ssh/authorized_keys` (see [SSH keys](#ssh-keys)), post-quantum key exchange only (OpenSSH >= 9.9), no agent forwarding, fail2ban after 3 failures. Guests are firewalled off the LAN (private IPv4, any IPv6 but `::1`) and get no tunnels or remote forwards; local forwarding stays, for Rex. sops-nix decrypts with its own post-quantum age key, like marvin.
 - **Unlocking the disk remotely**: the initrd brings up the wired NIC by DHCP and runs an sshd on port 2222 with its own host key: `ssh -p 2222 root@retangulo` goes straight to the LUKS prompt and disconnects once the disk is open. Needs a cable: Wi-Fi isn't brought up in the initrd.
-- **No desktop, no containers**: just common.nix's terminal setup, systemd-boot, and a 1G ESP.
+- **Secure Boot** via Limine, like marvin, so a tampered initrd (one that would record the LUKS passphrase typed over SSH) doesn't boot. Its sbctl keys are generated on install in `/var/lib/sbctl` (back it up); enrolling them is by hand, once: `run0 sbctl enroll-keys --microsoft` with the firmware in Setup Mode, then Secure Boot on and a firmware admin password. No TPM, so the initrd's SSH host key on the ESP stays readable to someone holding the disk.
+- **No desktop, no containers**: just common.nix's terminal setup and a 1G ESP.
 
 ## SSH keys
 
@@ -157,8 +158,9 @@ On marvin, with the stick mounted, `ssh-ca` (`scripts/ssh-ca.sh`) does the rest:
 
 | Command | What it does |
 |---|---|
-| `ssh-ca init` | Creates the CA and the master key on the stick, signs the master, copies the CA's public key to `ssh/user-ca.pub`. Once. |
+| `ssh-ca init` | Creates the CA and the master key on the stick, signs the master (a terminal and port forwarding only, as every certificate), copies the CA's public key to `ssh/user-ca.pub`. Once. |
 | `ssh-ca mestra` | Loads the master key and its certificate into ssh-agent for 12h (asks its passphrase). |
+| `ssh-ca reassinar-mestra` | Re-signs the master key (same key) with the current certificate options: a terminal and port forwarding only. Copy the new `mestra-cert.pub` to `~/.ssh/` where ssh config points at it, and reload the agent. |
 | `ssh-ca assinar KEY.pub HOST USER` | Signs another device's public key for account `USER` on `HOST`, valid for a year, and adds `USER` to `ssh/guests/HOST`. The certificate (`KEY-cert.pub`) goes next to that device's private key. |
 | `ssh-ca revogar KEY.pub` | Adds the key to `ssh/revoked_keys`: commit and rebuild the hosts, and every certificate of it stops working. |
 

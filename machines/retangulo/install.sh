@@ -31,10 +31,23 @@ export NIX_CONFIG="extra-experimental-features = nix-command flakes"
 die() { echo "erro: $*" >&2; exit 1; }
 ask() { local reply; read -rp "$1 " reply; printf '%s' "$reply"; }
 step() { echo; echo ">> $*"; }
-age_keygen() { nix shell nixpkgs#age -c age-keygen "$@"; }
-sops() { nix run nixpkgs#sops -- "$@"; }
-disko() { nix run github:nix-community/disko -- "$@"; }
-command -v git >/dev/null || git() { nix run nixpkgs#git -- "$@"; }
+# Every tool comes from the revision flake.lock pins (rev + narHash), the
+# same the system is built from: never a branch's latest, nor whatever
+# nixpkgs the ISO's registry points at. They run as root, and disko wipes
+# disks.
+locked() { # flake input -> its pinned flake ref
+  # shellcheck disable=SC2016 # the ${...} are Nix, not shell
+  NEXOS_LOCK="$repo/flake.lock" NEXOS_INPUT="$1" nix eval --impure --raw --expr '
+    let l = builtins.fromJSON (builtins.readFile (builtins.getEnv "NEXOS_LOCK"));
+        n = l.nodes.${l.nodes.root.inputs.${builtins.getEnv "NEXOS_INPUT"}}.locked;
+    in "github:${n.owner}/${n.repo}/${n.rev}?narHash=${n.narHash}"'
+}
+nixpkgs_ref=$(locked nixpkgs) || die "não consegui ler o nixpkgs do flake.lock"
+disko_ref=$(locked disko) || die "não consegui ler o disko do flake.lock"
+age_keygen() { nix shell "$nixpkgs_ref#age" -c age-keygen "$@"; }
+sops() { nix run "$nixpkgs_ref#sops" -- "$@"; }
+disko() { nix run "$disko_ref" -- "$@"; }
+command -v git >/dev/null || git() { nix run "$nixpkgs_ref#git" -- "$@"; }
 # Recipients sops lists in plain text in a file's metadata; nothing is
 # decrypted to read them.
 has_recipient() { grep -q "recipient: $2\$" "$1"; }
@@ -42,7 +55,7 @@ has_recipient() { grep -q "recipient: $2\$" "$1"; }
 # --- preflight (nothing is touched until the disk confirmation) ---------------
 
 (( EUID == 0 )) || die "rode como root (sudo)"
-[[ -d /sys/firmware/efi ]] || die "não bootou em modo UEFI (systemd-boot precisa de UEFI)"
+[[ -d /sys/firmware/efi ]] || die "não bootou em modo UEFI (o Limine com Secure Boot precisa de UEFI)"
 
 admin=$(sed -n 's/^  - &admin \(age1[0-9a-z]*\).*/\1/p' "$repo/.sops.yaml")
 [[ -n "$admin" ]] || die ".sops.yaml não tem a chave pública &admin"
