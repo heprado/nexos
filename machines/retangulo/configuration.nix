@@ -1,4 +1,4 @@
-{ lib, pkgs, inputs, ... }:
+{ pkgs, ... }:
 let
   facts = import ./facts.nix;
 in
@@ -11,42 +11,12 @@ in
 
   networking.hostName = "retangulo";
 
-  # A headless box for one thing: Rex (superlogical.com/rex), reached from
-  # other machines over SSH (`rex -S ssh://henrique@retangulo`, or
-  # `rex hosts add retangulo ssh://henrique@retangulo`). No desktop, no
-  # containers: common.nix's terminal setup, SSH and Rex.
-  #
-  # Rex's personal server, as henrique, rather than the NixOS module's
-  # shared one: the shared server runs everything as a separate `rex`
-  # account, and what's wanted here is henrique's own sessions, which is
-  # the server `rex -S ssh://henrique@...` lands on. It's a systemd user
-  # service, kept running without a login by henrique's linger (set in
-  # users/henrique/default.nix). Unix socket only: no TCP port is opened,
-  # SSH is the way in. Logs: `journalctl --user -u rex`.
-  home-manager.users.henrique = {
-    imports = [ inputs.rex.homeManagerModules.default ];
-    services.rex.enable = true;
-    # Rex's ssh guard keeps TERM=xterm-rex from reaching hosts that don't
-    # know it when ssh is run inside a Rex terminal; home-manager only
-    # writes ~/.ssh/config (where the guard goes) with programs.ssh on.
-    programs.ssh = {
-      enable = true;
-      # Just the guard: no home-manager defaults for every host.
-      enableDefaultConfig = false;
-    };
-  };
+  # A small headless server for whatever needs hosting, reached over SSH
+  # only (modules/nixos/ssh.nix). No desktop, no containers: common.nix's
+  # terminal setup, SSH, and what's below.
 
-  # The SSH guests (ssh/guests/retangulo, one account per key; see
-  # modules/nixos/ssh.nix) reach Rex the same way, `rex -S
-  # ssh://<user>@retangulo`, which runs `rex` on this side: so it's on
-  # every account's PATH, not only henrique's. Each guest's first `rex`
-  # starts that account's own server, which exits a while after its last
-  # session closes (no linger, unlike henrique's).
   # sbctl, for the Secure Boot keys (see boot.loader.limine below).
-  environment.systemPackages = [
-    inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex
-    pkgs.sbctl
-  ];
+  environment.systemPackages = [ pkgs.sbctl ];
 
   # Lives here (not hardware-configuration.nix) since that file gets
   # wholesale-replaced by `nixos-generate-config` output during install.

@@ -20,7 +20,7 @@ in
     ./hardware-configuration.nix
     ../../modules/nixos/common.nix
     # Containers (rootless Podman, dev containers, containerlab) are
-    # marvin's alone: retangulo only runs Rex.
+    # marvin's alone.
     ../../modules/nixos/podman-rootless.nix
     # No SSH server: marvin is a laptop roaming arbitrary Wi-Fi networks
     # and never needs to accept SSH.

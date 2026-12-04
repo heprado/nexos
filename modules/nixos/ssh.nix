@@ -110,24 +110,21 @@ in
       KexAlgorithms = [ "mlkem768x25519-sha256" ];
       # Ciphers/Macs stay NixOS' defaults: AEAD/ETM only.
     };
-    # Guests: no tunnels, remote binds (-R), ~/.ssh/rc or X11. Local
-    # forwarding (-L) stays: Rex forwards its Unix socket that way, and
-    # OpenSSH's AllowTcpForwarding=no would turn Unix sockets down too.
-    # What keeps guests out of the LAN is the firewall below, since a shell
-    # could reach it without any forwarding.
+    # Guests: a shell, nothing else. No forwarding of any kind (TCP, Unix
+    # sockets, agent, X11), no tunnels, no ~/.ssh/rc. What keeps them out
+    # of the LAN is the firewall below, though: a shell reaches it without
+    # any forwarding.
     extraConfig = lib.optionalString (guests != [ ]) ''
       Match User ${lib.concatStringsSep "," guests}
+        DisableForwarding yes
         PermitTunnel no
-        PermitListen none
         PermitUserRC no
-        X11Forwarding no
     '';
   };
 
-  # Guests reach the internet, not the LAN: anything they run (the sshd
-  # handling their -L included, which runs as them) is refused private
-  # IPv4 ranges and every IPv6 address but ::1 -- LAN devices have global
-  # IPv6 addresses, from a prefix that changes. Loopback stays (DNS is
+  # Guests reach the internet, not the LAN: anything they run is refused
+  # private IPv4 ranges and every IPv6 address but ::1 -- LAN devices have
+  # global IPv6 addresses, from a prefix that changes. Loopback stays (DNS is
   # resolved's 127.0.0.53).
   networking.firewall = lib.mkIf (guests != [ ]) {
     extraCommands = ''

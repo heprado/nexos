@@ -29,10 +29,11 @@ repo=${NEXOS_REPO:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && 
 capub=$repo/ssh/user-ca.pub
 revoked=$repo/ssh/revoked_keys
 validity=+52w
-# What a certificate permits: a terminal and port forwarding (Rex forwards
-# its Unix socket with ssh -L), nothing else -- no agent forwarding, X11
-# or ~/.ssh/rc. The hosts refuse those anyway (modules/nixos/ssh.nix).
-cert_opts=(-O clear -O permit-pty -O permit-port-forwarding)
+# What a certificate permits. The master: a terminal and port forwarding
+# (henrique's own ssh -L), no agent forwarding, X11 or ~/.ssh/rc. A guest:
+# a terminal only. The hosts enforce the same (modules/nixos/ssh.nix).
+master_opts=(-O clear -O permit-pty -O permit-port-forwarding)
+guest_opts=(-O clear -O permit-pty)
 
 die() { echo "erro: $*" >&2; exit 1; }
 
@@ -71,7 +72,7 @@ cmd_init() {
   echo ">> assinando a mestra (principal \"henrique\", sem validade) -- pede a senha da CA"
   local ca; ca=$(private_copy "$k/ssh-ca")
   cp "$k/mestra.pub" "$tmp/mestra.pub"
-  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${cert_opts[@]}" "$tmp/mestra.pub"
+  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${master_opts[@]}" "$tmp/mestra.pub"
   cp "$tmp/mestra-cert.pub" "$k/mestra-cert.pub"
   mkdir -p "$repo/ssh"
   cp "$k/ssh-ca.pub" "$capub"
@@ -97,7 +98,7 @@ cmd_reassinar_mestra() {
   echo ">> reassinando a mestra (principal \"henrique\", sem validade) -- pede a senha da CA"
   ca=$(private_copy "$k/ssh-ca")
   cp "$k/mestra.pub" "$tmp/mestra.pub"
-  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${cert_opts[@]}" "$tmp/mestra.pub"
+  ssh-keygen -q -s "$ca" -I mestra -n henrique -z "$(date +%s)" "${master_opts[@]}" "$tmp/mestra.pub"
   cp "$tmp/mestra-cert.pub" "$k/mestra-cert.pub"
   ssh-keygen -Lf "$k/mestra-cert.pub" | sed -n '/Serial\|Valid\|Extensions/,$p'
   echo "Certificado novo em $k/mestra-cert.pub. Recarregue: ssh-add -D; ssh-ca mestra"
@@ -114,7 +115,7 @@ cmd_assinar() {
   [[ "$user" == root ]] && die "root não entra por SSH"
   k=$(keys_dir)
   ca=$(private_copy "$k/ssh-ca")
-  ssh-keygen -q -s "$ca" -I "$user@$host" -n "$user@$host" -V "$validity" -z "$(date +%s)" "${cert_opts[@]}" "$pub"
+  ssh-keygen -q -s "$ca" -I "$user@$host" -n "$user@$host" -V "$validity" -z "$(date +%s)" "${guest_opts[@]}" "$pub"
   out=${pub%.pub}-cert.pub
   ssh-keygen -Lf "$out" | sed -n 's/^ *\(Key ID\|Valid\|Principals\):* */  \1: /p; /Principals/{n;s/^ */    /p}'
   echo "Certificado: $out -- vai junto da chave privada no dispositivo (mesmo nome, -cert.pub)."
@@ -126,7 +127,7 @@ cmd_assinar() {
     echo "$user" >> "$guests"
     echo "Conta $user adicionada em ssh/guests/$host: commit + rebuild do $host para ela existir."
   fi
-  echo "Do dispositivo: ssh $user@$host  ou  rex -S ssh://$user@$host"
+  echo "Do dispositivo: ssh $user@$host"
 }
 
 cmd_revogar() {
