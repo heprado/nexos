@@ -13,11 +13,11 @@
 #
 # What it does: pick the disk and detect the wired NIC's driver
 # (facts.nix), partition and encrypt it with disko, generate the SSH host
-# key (straight onto the encrypted disk; sops-nix decrypts with it,
-# converted to age) and the initrd's own host key (for unlocking over
-# SSH), create secrets/retangulo.yaml with henrique's password hash,
-# encrypted for the admin key and the new host key -- both public keys,
-# so the admin key itself isn't needed -- generate
+# keys (system and initrd) and its post-quantum age key, which sops-nix
+# decrypts with -- all straight onto the encrypted disk --, create
+# secrets/retangulo.yaml with henrique's and root's password hashes,
+# encrypted for the admin key and the new age key (both public keys, so
+# the admin key itself isn't needed), generate
 # hardware-configuration.nix and run nixos-install. Generated files are
 # copied back to the stick, to be committed from marvin.
 set -euo pipefail
@@ -26,12 +26,13 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work=/tmp/nexos # RAM copy that nix builds from (the stick may be exFAT)
 hostkey=/mnt/etc/ssh/ssh_host_ed25519_key
 initrdkey=/mnt/etc/secrets/initrd/ssh_host_ed25519_key
+agekey=/mnt/var/lib/sops-nix/key.txt # sops.age.keyFile, common.nix
 export NIX_CONFIG="extra-experimental-features = nix-command flakes"
 
 die() { echo "erro: $*" >&2; exit 1; }
 ask() { local reply; read -rp "$1 " reply; printf '%s' "$reply"; }
 step() { echo; echo ">> $*"; }
-ssh_to_age() { nix run nixpkgs#ssh-to-age; }
+age_keygen() { nix shell nixpkgs#age -c age-keygen "$@"; }
 sops() { nix run nixpkgs#sops -- "$@"; }
 mkpasswd() { nix run nixpkgs#mkpasswd -- "$@"; }
 disko() { nix run github:nix-community/disko -- "$@"; }
@@ -179,9 +180,14 @@ install -d -m 755 /mnt/etc/ssh
 ssh-keygen -q -t ed25519 -N "" -C "root@retangulo" -f "$hostkey"
 install -d -m 700 /mnt/etc/secrets/initrd
 ssh-keygen -q -t ed25519 -N "" -C "root@retangulo-initrd" -f "$initrdkey"
-age=$(ssh_to_age < "$hostkey.pub")
 
-step "criando secrets/retangulo.yaml, cifrado para a chave admin e a chave nova"
+step "gerando a chave age pós-quântica do retangulo (o sops-nix decifra com ela)"
+install -d -m 700 /mnt/var/lib/sops-nix
+(umask 077; age_keygen -pq -o "$agekey")
+age=$(age_keygen -y "$agekey")
+[[ "$age" == age1pq1* ]] || die "a chave age gerada não é pós-quântica"
+
+step "criando secrets/retangulo.yaml, cifrado para a chave admin e a do host"
 sed -i "s|^\(  - &retangulo \)age1[0-9a-z]*|\1$age|" "$work/.sops.yaml"
 grep -q "&retangulo $age" "$work/.sops.yaml" || die "não consegui atualizar o &retangulo no .sops.yaml"
 printf 'henrique_password_hash: %s\nroot_password_hash: %s\n' "$hash_henrique" "$hash_root" \

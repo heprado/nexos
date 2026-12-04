@@ -38,13 +38,17 @@ in
   # The way into a host with no desktop. Only hosts that need to accept SSH
   # import this (marvin doesn't). Which principals each account takes is in
   # /etc/ssh/principals/<account>; an account without that file takes no
-  # certificate at all (root included).
+  # certificate at all (root included). They're copies (mode), not the
+  # usual symlinks into /nix/store: sshd refuses a principals file under a
+  # group-writable directory, and /nix/store is one (1775, nixbld) -- every
+  # certificate would be turned down. nixpkgs does the same for
+  # authorized_keys.d.
   environment.etc = {
     "ssh/user-ca.pub".source = ca;
-    "ssh/principals/henrique".text = "henrique\n";
+    "ssh/principals/henrique" = { text = "henrique\n"; mode = "0444"; };
     "ssh/revoked_keys".source = revoked;
   } // lib.listToAttrs (map (u:
-    lib.nameValuePair "ssh/principals/${u}" { text = "${u}@${host}\n"; }) guests);
+    lib.nameValuePair "ssh/principals/${u}" { text = "${u}@${host}\n"; mode = "0444"; }) guests);
 
   users.users = lib.genAttrs guests (u: {
     isNormalUser = true;

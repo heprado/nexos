@@ -85,10 +85,11 @@ in
   boot.initrd.availableKernelModules = facts.nicModules;
 
   sops.defaultSopsFile = ../../secrets/retangulo.yaml;
-  # retangulo decrypts with its SSH host key (converted to age), generated
-  # on the installer by install.sh, so no age key file is carried around.
-  sops.age.keyFile = lib.mkForce null;
-  sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
+  # Decrypts with its own post-quantum age key, sops.age.keyFile from
+  # common.nix, like marvin. Not the SSH host key: sops-nix would pick it up
+  # by default (openssh is on here), and as an X25519 recipient it could be
+  # broken later to read this public repo's history.
+  sops.age.sshKeyPaths = [ ];
 
   # Bump to whatever release you actually install; do not change on upgrades.
   system.stateVersion = "27.05";

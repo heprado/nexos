@@ -126,7 +126,7 @@ Every host:
 **retangulo** additionally:
 
 - **Rex**: henrique's personal Rex server, a systemd user service kept running by linger, on a Unix socket only. Reach it over SSH: `rex -S ssh://henrique@retangulo`, or `rex hosts add retangulo ssh://henrique@retangulo` once. Logs: `journalctl --user -u rex`. `nix flake update rex` moves to the newest stable release.
-- **SSH** (`modules/nixos/ssh.nix`): henrique by the master key, plus one account per other key; certificates from the nexos SSH CA only (see [SSH keys](#ssh-keys)), post-quantum key exchange only (OpenSSH >= 9.9), fail2ban after 3 failures. Its host key is also the host's sops identity (converted to age), so no age key file is carried around.
+- **SSH** (`modules/nixos/ssh.nix`): henrique by the master key, plus one account per other key; certificates from the nexos SSH CA only (see [SSH keys](#ssh-keys)), post-quantum key exchange only (OpenSSH >= 9.9), fail2ban after 3 failures. sops-nix decrypts with its own post-quantum age key, like marvin.
 - **Unlocking the disk remotely**: the initrd brings up the wired NIC by DHCP and runs an sshd on port 2222 with its own host key: `ssh -p 2222 root@retangulo` goes straight to the LUKS prompt and disconnects once the disk is open. Needs a cable: Wi-Fi isn't brought up in the initrd.
 - **No desktop, no containers**: just common.nix's terminal setup, systemd-boot, and a 1G ESP.
 
