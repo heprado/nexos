@@ -47,9 +47,10 @@ has_recipient() { grep -q "recipient: $2\$" "$1"; }
 admin=$(sed -n 's/^  - &admin \(age1[0-9a-z]*\).*/\1/p' "$repo/.sops.yaml")
 [[ -n "$admin" ]] || die ".sops.yaml não tem a chave pública &admin"
 # The passwords are in secrets/senhas.yaml, shared by every host: adding
-# this one to it takes the admin key (keys/admin.age on the stick).
-adminkey=$repo/keys/admin.age
-[[ -s "$adminkey" ]] || die "$adminkey não existe: a chave admin precisa estar no pendrive"
+# this one to it takes the admin key, in keys/ next to this repo (the
+# stick's root).
+adminkey=$(readlink -f "$repo/../keys/admin.age")
+[[ -s "$adminkey" ]] || die "$adminkey não existe: a chave admin fica em ../keys, ao lado do repo"
 [[ -s "$repo/secrets/senhas.yaml" ]] || die "secrets/senhas.yaml não existe: rode scripts/senhas.sh no marvin antes"
 
 # Without the SSH CA nobody could log in, and the build refuses -- but only
