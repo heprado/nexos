@@ -81,7 +81,7 @@ nexos/
     base/ rust/ python/ c/ sql/ web/ netauto/   # each: .devcontainer/devcontainer.json
 
   secrets/
-    <host>.yaml                # sops-encrypted secrets per host (password hash, ...);
+    <host>.yaml                # sops-encrypted secrets per host: henrique's and root's password hashes
                                # retangulo.yaml is created by its install.sh
     README.md                  # how the secrets/sops workflow works, in detail
 
@@ -92,6 +92,7 @@ nexos/
 
   scripts/
     ssh-ca.sh                  # the SSH CA: init, mestra, assinar, revogar (`ssh-ca` on marvin)
+    senhas.sh                  # henrique's and root's passwords (yescrypt) into secrets/<host>.yaml
 
   keys/                       # git-ignored. Private keys live here locally: SSH keys, age keys,
                               # plaintext passwords. Never committed.
@@ -109,7 +110,7 @@ nexos/
 Every host:
 
 - **Disk** (declared with [disko](https://github.com/nix-community/disko)): LUKS-encrypted btrfs, subvolumes for `/`, `/home`, `/nix`, plus a btrfs-native swapfile. The passphrase is asked at boot: on marvin's Plymouth splash; on retangulo at the console or over SSH (below).
-- **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password).
+- **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password, which differs from henrique's). Both passwords live in the repo (`secrets/<host>.yaml`, set with `scripts/senhas.sh`) and every switch applies them: users are immutable, `passwd` changes nothing.
 - **Secrets**: managed with [sops-nix](https://github.com/Mic92/sops-nix) + `age`; see `secrets/README.md` for the full secrets workflow (rotating keys, adding new secrets, etc).
 
 **marvin** additionally:
@@ -237,7 +238,7 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 > unstable ISO with this repo on a stick and a network cable in. Besides
 > the disk and `facts.nix` (disk + the wired NIC's driver), it generates
 > the SSH host keys (system and initrd) on the encrypted disk, asks for
-> henrique's password and creates `secrets/retangulo.yaml` encrypted for
+> henrique's and root's passwords (they must differ) and creates `secrets/retangulo.yaml` encrypted for
 > the admin and host public keys (the admin key itself isn't needed),
 > then installs. The generated files are copied back to the stick:
 > commit `.sops.yaml`, `secrets/retangulo.yaml` and

@@ -70,15 +70,28 @@ else
   [[ $(ask "Continuar mesmo assim? [s/N]") =~ ^[sS] ]] || exit 1
 fi
 
-# Asked up front, so the rest runs unattended until nixos-install.
+# Asked up front, so the rest runs unattended. Both end up in
+# secrets/retangulo.yaml as yescrypt hashes (users are immutable, see
+# modules/nixos/common.nix), and they must differ.
+ask_password() { # label -> prints the password
+  local a b
+  while :; do
+    read -rsp "Senha do $1: " a; echo >&2
+    read -rsp "De novo: " b; echo >&2
+    [[ -n "$a" && "$a" == "$b" ]] && break
+    echo "as senhas não batem (ou estão vazias), de novo" >&2
+  done
+  printf '%s' "$a"
+}
 while :; do
-  read -rsp "Senha do henrique (login no console): " pw1; echo
-  read -rsp "De novo: " pw2; echo
-  [[ -n "$pw1" && "$pw1" == "$pw2" ]] && break
-  echo "as senhas não batem (ou estão vazias), de novo"
+  pw_henrique=$(ask_password "henrique (login no console)")
+  pw_root=$(ask_password "root (su/run0)")
+  [[ "$pw_henrique" != "$pw_root" ]] && break
+  echo "as senhas do henrique e do root precisam ser diferentes, de novo"
 done
-pwhash=$(printf '%s' "$pw1" | mkpasswd -m sha-512 --stdin)
-unset pw1 pw2
+hash_henrique=$(printf '%s' "$pw_henrique" | mkpasswd -m yescrypt --stdin)
+hash_root=$(printf '%s' "$pw_root" | mkpasswd -m yescrypt --stdin)
+unset pw_henrique pw_root
 
 step "copiando o repo para a RAM ($work)"
 rm -rf "$work"
@@ -171,7 +184,8 @@ age=$(ssh_to_age < "$hostkey.pub")
 step "criando secrets/retangulo.yaml, cifrado para a chave admin e a chave nova"
 sed -i "s|^\(  - &retangulo \)age1[0-9a-z]*|\1$age|" "$work/.sops.yaml"
 grep -q "&retangulo $age" "$work/.sops.yaml" || die "não consegui atualizar o &retangulo no .sops.yaml"
-printf 'henrique_password_hash: %s\n' "$pwhash" > "$work/secrets/retangulo.yaml"
+printf 'henrique_password_hash: %s\nroot_password_hash: %s\n' "$hash_henrique" "$hash_root" \
+  > "$work/secrets/retangulo.yaml"
 (cd "$work" && sops --encrypt --in-place secrets/retangulo.yaml)
 has_recipient "$work/secrets/retangulo.yaml" "$age" || die "secrets/retangulo.yaml não ficou cifrado para a chave do host"
 has_recipient "$work/secrets/retangulo.yaml" "$admin" || die "secrets/retangulo.yaml não ficou cifrado para a chave admin"
@@ -183,10 +197,10 @@ nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
 # The flake only sees files git knows about (the secrets file is new).
 git -C "$work" add -A
 
-# Root keeps a password: henrique isn't in wheel, so run0/su (and nrs) ask
-# for root's, and SSH never lets root in anyway.
-step "nixos-install (vai pedir a senha nova do root no fim)"
-nixos-install --root /mnt --flake "$work#retangulo"
+# Root's password comes from secrets/retangulo.yaml like henrique's (asked
+# above), so nixos-install isn't to ask for one: it would be overwritten.
+step "nixos-install"
+nixos-install --root /mnt --flake "$work#retangulo" --no-root-passwd
 
 step "copiando o repo para /home/henrique/codigos/nexos no retangulo e os arquivos gerados para o pendrive"
 mkdir -p /mnt/home/henrique/codigos

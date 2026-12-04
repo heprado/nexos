@@ -97,8 +97,19 @@
   # Terminal-only home config; desktop.nix adds the GUI half.
   home-manager.users.henrique.imports = [ ../../users/henrique/home.nix ];
 
-  # Generate on each host with `age-keygen`, then record the public key in
-  # .sops.yaml at the repo root as that host's recipient. See
+  # Generate on each host with `age-keygen -pq` (post-quantum: the secrets
+  # files stay in this public repo's history for good), then record the
+  # public key in .sops.yaml at the repo root as that host's recipient. See
   # secrets/README.md.
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
+
+  # Passwords come from the repo only: henrique's and root's (they differ)
+  # are yescrypt hashes in secrets/<host>.yaml, set with
+  # `bash scripts/senhas.sh <host>`, and every switch writes them back to
+  # /etc/shadow. `passwd` changes nothing for good. If the secrets can't be
+  # decrypted at activation, both accounts end up locked; secrets/README.md
+  # has how to change them safely.
+  users.mutableUsers = false;
+  sops.secrets.root_password_hash.neededForUsers = true;
+  users.users.root.hashedPasswordFile = config.sops.secrets.root_password_hash.path;
 }
