@@ -80,6 +80,11 @@ in
     };
     panicOnChecksumMismatch = true;
     enableEditor = false;
+    # Installed at the fallback path, \EFI\BOOT\BOOTX64.EFI: this AMI
+    # firmware puts its own entry for that path first on every boot, over
+    # whatever BootOrder says, so a "Limine" entry elsewhere only boots from
+    # the one-off boot menu.
+    efiInstallAsRemovable = true;
     # The ESP is 1G (disko-config.nix) and this initrd is small: 10
     # generations fit comfortably.
     maxGenerations = 10;
