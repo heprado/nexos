@@ -68,8 +68,8 @@ in
   services.openssh = {
     enable = true;
     # Ed25519 only: no RSA host key is generated or offered. The host's
-    # install.sh generates this key before nixos-install, since sops-nix
-    # also uses it as the host's age identity.
+    # install.sh generates this key before nixos-install, so its
+    # fingerprint is known (and committed) before the first connection.
     hostKeys = [
       { type = "ed25519"; path = "/etc/ssh/ssh_host_ed25519_key"; }
     ];

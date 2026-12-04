@@ -14,11 +14,10 @@
 # What it does: pick the disk and detect the wired NIC's driver
 # (facts.nix), partition and encrypt it with disko, generate the SSH host
 # keys (system and initrd) and its post-quantum age key, which sops-nix
-# decrypts with -- all straight onto the encrypted disk --, create
-# secrets/retangulo.yaml with henrique's and root's password hashes,
-# encrypted for the admin key and the new age key (both public keys, so
-# the admin key itself isn't needed), generate
-# hardware-configuration.nix and run nixos-install. Generated files are
+# decrypts with -- all straight onto the encrypted disk --, add that key
+# to secrets/senhas.yaml (the passwords every host shares) with `sops
+# updatekeys` and the admin key from the stick (asks its passphrase),
+# generate hardware-configuration.nix and run nixos-install. Generated files are
 # copied back to the stick, to be committed from marvin.
 set -euo pipefail
 
@@ -34,7 +33,6 @@ ask() { local reply; read -rp "$1 " reply; printf '%s' "$reply"; }
 step() { echo; echo ">> $*"; }
 age_keygen() { nix shell nixpkgs#age -c age-keygen "$@"; }
 sops() { nix run nixpkgs#sops -- "$@"; }
-mkpasswd() { nix run nixpkgs#mkpasswd -- "$@"; }
 disko() { nix run github:nix-community/disko -- "$@"; }
 command -v git >/dev/null || git() { nix run nixpkgs#git -- "$@"; }
 # Recipients sops lists in plain text in a file's metadata; nothing is
@@ -48,6 +46,11 @@ has_recipient() { grep -q "recipient: $2\$" "$1"; }
 
 admin=$(sed -n 's/^  - &admin \(age1[0-9a-z]*\).*/\1/p' "$repo/.sops.yaml")
 [[ -n "$admin" ]] || die ".sops.yaml não tem a chave pública &admin"
+# The passwords are in secrets/senhas.yaml, shared by every host: adding
+# this one to it takes the admin key (keys/admin.age on the stick).
+adminkey=$repo/keys/admin.age
+[[ -s "$adminkey" ]] || die "$adminkey não existe: a chave admin precisa estar no pendrive"
+[[ -s "$repo/secrets/senhas.yaml" ]] || die "secrets/senhas.yaml não existe: rode scripts/senhas.sh no marvin antes"
 
 # Without the SSH CA nobody could log in, and the build refuses -- but only
 # at nixos-install, after the disk is wiped.
@@ -70,29 +73,6 @@ else
   echo "       destravado no console, não por SSH"
   [[ $(ask "Continuar mesmo assim? [s/N]") =~ ^[sS] ]] || exit 1
 fi
-
-# Asked up front, so the rest runs unattended. Both end up in
-# secrets/retangulo.yaml as yescrypt hashes (users are immutable, see
-# modules/nixos/common.nix), and they must differ.
-ask_password() { # label -> prints the password
-  local a b
-  while :; do
-    read -rsp "Senha do $1: " a; echo >&2
-    read -rsp "De novo: " b; echo >&2
-    [[ -n "$a" && "$a" == "$b" ]] && break
-    echo "as senhas não batem (ou estão vazias), de novo" >&2
-  done
-  printf '%s' "$a"
-}
-while :; do
-  pw_henrique=$(ask_password "henrique (login no console)")
-  pw_root=$(ask_password "root (su/run0)")
-  [[ "$pw_henrique" != "$pw_root" ]] && break
-  echo "as senhas do henrique e do root precisam ser diferentes, de novo"
-done
-hash_henrique=$(printf '%s' "$pw_henrique" | mkpasswd -m yescrypt --stdin)
-hash_root=$(printf '%s' "$pw_root" | mkpasswd -m yescrypt --stdin)
-unset pw_henrique pw_root
 
 step "copiando o repo para a RAM ($work)"
 rm -rf "$work"
@@ -187,24 +167,22 @@ install -d -m 700 /mnt/var/lib/sops-nix
 age=$(age_keygen -y "$agekey")
 [[ "$age" == age1pq1* ]] || die "a chave age gerada não é pós-quântica"
 
-step "criando secrets/retangulo.yaml, cifrado para a chave admin e a do host"
+step "acrescentando a chave do host ao secrets/senhas.yaml (vai pedir a senha da chave admin)"
 sed -i "s|^\(  - &retangulo \)age1[0-9a-z]*|\1$age|" "$work/.sops.yaml"
 grep -q "&retangulo $age" "$work/.sops.yaml" || die "não consegui atualizar o &retangulo no .sops.yaml"
-printf 'henrique_password_hash: %s\nroot_password_hash: %s\n' "$hash_henrique" "$hash_root" \
-  > "$work/secrets/retangulo.yaml"
-(cd "$work" && sops --encrypt --in-place secrets/retangulo.yaml)
-has_recipient "$work/secrets/retangulo.yaml" "$age" || die "secrets/retangulo.yaml não ficou cifrado para a chave do host"
-has_recipient "$work/secrets/retangulo.yaml" "$admin" || die "secrets/retangulo.yaml não ficou cifrado para a chave admin"
+(cd "$work" && SOPS_AGE_KEY_FILE="$adminkey" sops updatekeys --yes secrets/senhas.yaml)
+has_recipient "$work/secrets/senhas.yaml" "$age" || die "secrets/senhas.yaml não ficou cifrado para a chave do host"
+has_recipient "$work/secrets/senhas.yaml" "$admin" || die "secrets/senhas.yaml perdeu a chave admin"
 
 step "gerando hardware-configuration.nix"
 nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
   > "$host/hardware-configuration.nix"
 
-# The flake only sees files git knows about (the secrets file is new).
+# The flake only sees files git knows about (facts.nix etc. may be new).
 git -C "$work" add -A
 
-# Root's password comes from secrets/retangulo.yaml like henrique's (asked
-# above), so nixos-install isn't to ask for one: it would be overwritten.
+# Root's password comes from secrets/senhas.yaml like henrique's, so
+# nixos-install isn't to ask for one: it would be overwritten.
 step "nixos-install"
 nixos-install --root /mnt --flake "$work#retangulo" --no-root-passwd
 
@@ -214,7 +192,7 @@ rm -rf /mnt/home/henrique/codigos/nexos
 cp -a "$work" /mnt/home/henrique/codigos/nexos
 nixos-enter --root /mnt -c 'chown -R henrique:users /home/henrique' 2>/dev/null \
   || chown -R 1000:100 /mnt/home/henrique
-for f in .sops.yaml secrets/retangulo.yaml machines/retangulo/facts.nix \
+for f in .sops.yaml secrets/senhas.yaml machines/retangulo/facts.nix \
   machines/retangulo/hardware-configuration.nix; do
   cp "$work/$f" "$repo/$f"
 done
@@ -236,6 +214,6 @@ Pronto! Chaves de host do retangulo (confira na primeira conexão):
 Pode dar reboot e tirar o pendrive. A senha do LUKS vai no console ou, de
 outra máquina: ssh -p 2222 root@<ip-do-retangulo>
 Depois, no marvin (os arquivos gerados estão no pendrive): commit de
-.sops.yaml, secrets/retangulo.yaml e machines/retangulo/{facts.nix,
+.sops.yaml, secrets/senhas.yaml e machines/retangulo/{facts.nix,
 hardware-configuration.nix,*.pub}.
 EOF

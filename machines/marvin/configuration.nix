@@ -321,8 +321,6 @@ in
     })
   ];
 
-  sops.defaultSopsFile = ../../secrets/marvin.yaml;
-
   # Bump to whatever release you actually install; do not change on upgrades.
   system.stateVersion = "24.05";
 }

@@ -84,7 +84,6 @@ in
   # only lists the storage drivers the initrd needs, not the network.
   boot.initrd.availableKernelModules = facts.nicModules;
 
-  sops.defaultSopsFile = ../../secrets/retangulo.yaml;
   # Decrypts with its own post-quantum age key, sops.age.keyFile from
   # common.nix, like marvin. Not the SSH host key: sops-nix would pick it up
   # by default (openssh is on here), and as an X25519 recipient it could be

@@ -103,9 +103,14 @@
   # secrets/README.md.
   sops.age.keyFile = "/var/lib/sops-nix/key.txt";
 
+  # One secrets file for every host: the passwords are the same everywhere.
+  # A secret only one host needs can go in its own secrets/<host>.yaml, with
+  # sopsFile set on it (and a creation rule in .sops.yaml).
+  sops.defaultSopsFile = ../../secrets/senhas.yaml;
+
   # Passwords come from the repo only: henrique's and root's (they differ)
-  # are yescrypt hashes in secrets/<host>.yaml, set with
-  # `bash scripts/senhas.sh <host>`, and every switch writes them back to
+  # are yescrypt hashes in secrets/senhas.yaml, set with
+  # `bash scripts/senhas.sh`, and every switch writes them back to
   # /etc/shadow. `passwd` changes nothing for good. If the secrets can't be
   # decrypted at activation, both accounts end up locked; secrets/README.md
   # has how to change them safely.

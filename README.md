@@ -81,8 +81,7 @@ nexos/
     base/ rust/ python/ c/ sql/ web/ netauto/   # each: .devcontainer/devcontainer.json
 
   secrets/
-    <host>.yaml                # sops-encrypted secrets per host: henrique's and root's password hashes
-                               # retangulo.yaml is created by its install.sh
+    senhas.yaml                # sops-encrypted, for every host: henrique's and root's password hashes
     README.md                  # how the secrets/sops workflow works, in detail
 
   ssh/
@@ -92,7 +91,7 @@ nexos/
 
   scripts/
     ssh-ca.sh                  # the SSH CA: init, mestra, assinar, revogar (`ssh-ca` on marvin)
-    senhas.sh                  # henrique's and root's passwords (yescrypt) into secrets/<host>.yaml
+    senhas.sh                  # henrique's and root's passwords (yescrypt) into secrets/senhas.yaml (all hosts)
 
   keys/                       # git-ignored. Private keys live here locally: SSH keys, age keys,
                               # plaintext passwords. Never committed.
@@ -110,7 +109,7 @@ nexos/
 Every host:
 
 - **Disk** (declared with [disko](https://github.com/nix-community/disko)): LUKS-encrypted btrfs, subvolumes for `/`, `/home`, `/nix`, plus a btrfs-native swapfile. The passphrase is asked at boot: on marvin's Plymouth splash; on retangulo at the console or over SSH (below).
-- **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password, which differs from henrique's). Both passwords live in the repo (`secrets/<host>.yaml`, set with `scripts/senhas.sh`) and every switch applies them: users are immutable, `passwd` changes nothing.
+- **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password, which differs from henrique's). Both passwords live in the repo, the same on every host (`secrets/senhas.yaml`, set with `scripts/senhas.sh`) and every switch applies them: users are immutable, `passwd` changes nothing.
 - **Secrets**: managed with [sops-nix](https://github.com/Mic92/sops-nix) + `age`; see `secrets/README.md` for the full secrets workflow (rotating keys, adding new secrets, etc).
 
 **marvin** additionally:
@@ -237,13 +236,12 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 > **retangulo:** `sudo bash machines/retangulo/install.sh`, from the
 > unstable ISO with this repo on a stick and a network cable in. Besides
 > the disk and `facts.nix` (disk + the wired NIC's driver), it generates
-> the SSH host keys (system and initrd) on the encrypted disk, asks for
-> henrique's and root's passwords (they must differ) and creates `secrets/retangulo.yaml` encrypted for
-> the admin and host public keys (the admin key itself isn't needed),
-> then installs. The generated files are copied back to the stick:
-> commit `.sops.yaml`, `secrets/retangulo.yaml` and
+> the SSH host keys (system and initrd) and its post-quantum age key on the
+> encrypted disk, adds that key to `secrets/senhas.yaml` with `sops
+> updatekeys` (asks for the admin key's passphrase, `keys/admin.age` on the
+> stick: no password is retyped), then installs. The generated files are
+> copied back to the stick: commit `.sops.yaml`, `secrets/senhas.yaml` and
 > `machines/retangulo/{facts.nix,hardware-configuration.nix,*.pub}`.
-> Until then retangulo doesn't build here (its secrets file doesn't exist yet).
 > Before installing, run `ssh-ca init` once (see [SSH keys](#ssh-keys)) and
 > commit `ssh/user-ca.pub`: without it nobody can log in, and the build refuses.
 
@@ -290,7 +288,7 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 
 9. **Reboot.** From here on, log in as henrique at the physical console (Umbriel on marvin). Clone this repo to `/home/henrique/codigos/nexos` — that's where `nh` (and the Noctalia settings sync) expects it.
 
-10. **Finish the secrets setup** per `secrets/README.md` if you haven't already — real password hashes, etc. should already be in `secrets/<host>.yaml` if you're using a clone of this repo as-is; only the age key placement (step 4/6) is the part that has to happen manually per physical machine.
+10. **Finish the secrets setup** per `secrets/README.md` if you haven't already — the password hashes are already in `secrets/senhas.yaml`; what each new machine needs is its own age key (step 4/6) and `sops updatekeys` to add it to that file.
 
 ### Option B — Adopting this config on an already-running NixOS system
 

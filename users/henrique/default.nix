@@ -25,8 +25,8 @@
     # Root is reached with `su` or run0, both asking root's password.
     extraGroups = [ "dialout" ];
     linger = true;
-    # Local console login password. Hash lives in the host's
-    # secrets/<host>.yaml under henrique_password_hash.
+    # Local console login password. Hash lives in
+    # secrets/senhas.yaml (all hosts) under henrique_password_hash.
     hashedPasswordFile = config.sops.secrets.henrique_password_hash.path;
   };
 }
