@@ -11,10 +11,11 @@ keys:
   # marvin's age public key. Its private half is /var/lib/sops-nix/key.txt
   # on marvin. See secrets/README.md.
   - &marvin age1vnwf0vr9z9lm02nyvtry9cqsg6857e2cj2u7vxlk88qg85pa9cgq94kmjs
-  # retangulo's SSH host key, converted to age (ssh-to-age). PLACEHOLDER
-  # until machines/retangulo/install.sh generates the key on the installer
-  # and rewrites this line.
-  - &retangulo age1placeholder
+  # retangulo's SSH host key (machines/retangulo/ssh_host_ed25519_key.pub),
+  # converted to age (ssh-to-age). machines/retangulo/install.sh generates
+  # the key on the installer and rewrites this line; a reinstall does it
+  # again, with a new key.
+  - &retangulo age14u3ndy5wfclqnl4xwhfvqqn56q6ftrrvl9mzum2fx9llfrpjfalqzs4gvh
 
 creation_rules:
   - path_regex: secrets/retangulo\.yaml$
