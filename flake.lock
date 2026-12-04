@@ -47,11 +47,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796271879,
-        "narHash": "sha256-6Z1TGu7XPMSZEXnRZM9VyoWw6y3qiJp6RNUXbZVXj48=",
+        "lastModified": 1796309565,
+        "narHash": "sha256-iWVYnOfaPAyAwOsmObU2mZxdvAm70yruQ+hnThl5syw=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "2804134ce5809d705ea299e4f98ad4552b065788",
+        "rev": "782454e2b534532bf0dfbd23227cd9c98a7a7f28",
         "type": "github"
       },
       "original": {
@@ -114,11 +114,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796303835,
-        "narHash": "sha256-3izzw2TxDvuwv5XV2Y8rpxa3mPkuzlRkyRot1wQq0mk=",
+        "lastModified": 1796393461,
+        "narHash": "sha256-6HOX1VaaED+4PUlTkJTtDDi7NO59TFObTVfbjsy11fc=",
         "owner": "noctalia-dev",
         "repo": "noctalia",
-        "rev": "2ade1c4a6c1ca9a5e1d526a3b90461afa7817d8c",
+        "rev": "16e4fbe501dfc93813905a981a6b9e8724870577",
         "type": "github"
       },
       "original": {
@@ -168,6 +168,23 @@
         "type": "github"
       }
     },
+    "rex": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796314905,
+        "narHash": "sha256-XsMHbwTwIsvGv53ffvOh1uXjt6u3FiDJWQxrCCQEXO0=",
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable/1.0.1.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/stable.tar.gz"
+      }
+    },
     "root": {
       "inputs": {
         "disko": "disko",
@@ -178,6 +195,7 @@
         "noctalia": "noctalia",
         "noctalia-greeter": "noctalia-greeter",
         "noctalia-ideapad-fan": "noctalia-ideapad-fan",
+        "rex": "rex",
         "sops-nix": "sops-nix"
       }
     },

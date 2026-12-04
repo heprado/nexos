@@ -49,6 +49,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Rex (superlogical.com/rex), the terminal multiplexer retangulo serves.
+    # Proprietary: this flake packages the released binary, and allows
+    # that one unfree package in its own nixpkgs import, so nothing goes
+    # in nexos.unfree. Each channel URL locks to a fixed release URL;
+    # `nix flake update rex` moves to the newest stable one.
+    rex = {
+      url = "https://pkgs.superlogical.com/rex/nix/stable.tar.gz";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     helium-flake = {
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -137,6 +147,7 @@
       in
       {
         marvin = mkHost "marvin";
+        retangulo = mkHost "retangulo";
       };
 
     # `nix run .#update-machines`: switches every host in

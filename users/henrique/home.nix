@@ -7,7 +7,6 @@
     ../../modules/home/ai.nix
     ../../modules/home/neovim.nix
     ../../modules/home/bash.nix
-    ../../modules/home/containerlab.nix
   ];
 
   home.stateVersion = "24.05";

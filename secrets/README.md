@@ -17,7 +17,7 @@ Every file has two recipients (see `.sops.yaml`):
   `chmod 600`), which sops-nix decrypts with at boot
   (`sops.age.keyFile`, `modules/nixos/common.nix`).
 
-Today that's one file, `secrets/marvin.yaml`, holding
+One file per host, `secrets/<host>.yaml` (marvin, retangulo), each holding
 `henrique_password_hash` (henrique's console login).
 
 ## Editing a secret

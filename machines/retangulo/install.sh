@@ -1,0 +1,221 @@
+#!/usr/bin/env bash
+# Interactive installer for retangulo. Run as root from the NixOS installer
+# ISO (unstable), with this repo on a writable stick and a network cable
+# in (the flake's inputs are downloaded):
+#
+#   sudo bash machines/retangulo/install.sh
+#
+# A Ventoy stick (before 1.1.18) keeps its data partition busy while the
+# ISO runs from it, so it can't be mounted. Boot the "Copy ISO Files to
+# RAM" entry (copytoram), then free the partition and mount it:
+#   sudo dmsetup remove ventoy
+#   sudo mkdir -p /media/ventoy && sudo mount /dev/disk/by-label/Ventoy /media/ventoy
+#
+# What it does: pick the disk and detect the wired NIC's driver
+# (facts.nix), partition and encrypt it with disko, generate the SSH host
+# key (straight onto the encrypted disk; sops-nix decrypts with it,
+# converted to age) and the initrd's own host key (for unlocking over
+# SSH), create secrets/retangulo.yaml with henrique's password hash,
+# encrypted for the admin key and the new host key -- both public keys,
+# so the admin key itself isn't needed -- generate
+# hardware-configuration.nix and run nixos-install. Generated files are
+# copied back to the stick, to be committed from marvin.
+set -euo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+work=/tmp/nexos # RAM copy that nix builds from (the stick may be exFAT)
+hostkey=/mnt/etc/ssh/ssh_host_ed25519_key
+initrdkey=/mnt/etc/secrets/initrd/ssh_host_ed25519_key
+export NIX_CONFIG="extra-experimental-features = nix-command flakes"
+
+die() { echo "erro: $*" >&2; exit 1; }
+ask() { local reply; read -rp "$1 " reply; printf '%s' "$reply"; }
+step() { echo; echo ">> $*"; }
+ssh_to_age() { nix run nixpkgs#ssh-to-age; }
+sops() { nix run nixpkgs#sops -- "$@"; }
+mkpasswd() { nix run nixpkgs#mkpasswd -- "$@"; }
+disko() { nix run github:nix-community/disko -- "$@"; }
+command -v git >/dev/null || git() { nix run nixpkgs#git -- "$@"; }
+# Recipients sops lists in plain text in a file's metadata; nothing is
+# decrypted to read them.
+has_recipient() { grep -q "recipient: $2\$" "$1"; }
+
+# --- preflight (nothing is touched until the disk confirmation) ---------------
+
+(( EUID == 0 )) || die "rode como root (sudo)"
+[[ -d /sys/firmware/efi ]] || die "não bootou em modo UEFI (systemd-boot precisa de UEFI)"
+
+admin=$(sed -n 's/^  - &admin \(age1[0-9a-z]*\).*/\1/p' "$repo/.sops.yaml")
+[[ -n "$admin" ]] || die ".sops.yaml não tem a chave pública &admin"
+
+# Without the SSH CA nobody could log in, and the build refuses -- but only
+# at nixos-install, after the disk is wiped.
+[[ -s "$repo/ssh/user-ca.pub" ]] || die "ssh/user-ca.pub não existe: rode 'ssh-ca init' no marvin antes (README, seção SSH keys)"
+
+# Wired NICs (a device behind them, not wireless) and their drivers, for the
+# initrd: without one, the disk can only be unlocked at the console.
+nics=() mods=()
+for dev in /sys/class/net/*; do
+  [[ -e $dev/device && ! -e $dev/wireless && ! -e $dev/phy80211 ]] || continue
+  mod=$(basename "$(readlink -f "$dev/device/driver/module" 2>/dev/null)" 2>/dev/null) || continue
+  [[ -n "$mod" && "$mod" != module ]] || continue
+  nics+=("$(basename "$dev") ($mod)")
+  [[ " ${mods[*]} " == *" $mod "* ]] || mods+=("$mod")
+done
+if (( ${#mods[@]} )); then
+  echo "Placas de rede cabeadas: ${nics[*]}"
+else
+  echo "aviso: nenhuma placa de rede cabeada encontrada -- o disco só vai poder ser"
+  echo "       destravado no console, não por SSH"
+  [[ $(ask "Continuar mesmo assim? [s/N]") =~ ^[sS] ]] || exit 1
+fi
+
+# Asked up front, so the rest runs unattended until nixos-install.
+while :; do
+  read -rsp "Senha do henrique (login no console): " pw1; echo
+  read -rsp "De novo: " pw2; echo
+  [[ -n "$pw1" && "$pw1" == "$pw2" ]] && break
+  echo "as senhas não batem (ou estão vazias), de novo"
+done
+pwhash=$(printf '%s' "$pw1" | mkpasswd -m sha-512 --stdin)
+unset pw1 pw2
+
+step "copiando o repo para a RAM ($work)"
+rm -rf "$work"
+cp -r "$repo" "$work"
+rm -rf "$work/keys"
+# The index is only a cache, and a flaky stick (exFAT) can corrupt it:
+# rebuild it from HEAD rather than trust the copy.
+rm -f "$work/.git/index"
+git -C "$work" config core.fileMode false
+git -C "$work" reset -q
+# Staged right away (generated files are added later), and everything runs
+# from here: no nix command ever sees the stick's tree.
+git -C "$work" add -A
+cd "$work"
+host=$work/machines/retangulo
+
+# --- disk --------------------------------------------------------------------
+
+# Leftovers from an interrupted run: the disk mounted at /mnt, LUKS open.
+if mountpoint -q /mnt; then
+  step "desmontando o /mnt que sobrou de uma execução anterior"
+  swapoff -a 2>/dev/null || true
+  umount -R /mnt
+fi
+[[ -e /dev/mapper/cryptroot ]] && cryptsetup close cryptroot
+
+mapfile -t disks < <(lsblk -dpno NAME,TYPE | awk '$2 == "disk" { print $1 }')
+(( ${#disks[@]} )) || die "nenhum disco encontrado"
+
+echo
+echo "Discos disponíveis:"
+for i in "${!disks[@]}"; do
+  d=${disks[$i]}
+  info=$(lsblk -dno SIZE,TRAN,MODEL "$d" | tr -s ' ')
+  fstypes=$(lsblk -nro FSTYPE "$d" | grep . | sort -u | paste -sd, - || true)
+  notes=""
+  [[ -n "$fstypes" ]] && notes+="  [contém: $fstypes]"
+  lsblk -nro MOUNTPOINTS "$d" | grep -q . && notes+="  [em uso/montado: pendrive?]"
+  printf '  %d) %-14s %s%s\n' "$((i + 1))" "$d" "$info" "$notes"
+done
+
+while :; do
+  n=$(ask "Em qual disco instalar o retangulo? (número)")
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#disks[@]} )) && break
+  echo "opção inválida"
+done
+disk=${disks[$((n - 1))]}
+lsblk -nro MOUNTPOINTS "$disk" | grep -q . && die "$disk tem partições montadas (é o pendrive?)"
+
+# A stable by-id path rather than /dev/sdX, which can change between boots.
+target=$disk
+for link in /dev/disk/by-id/*; do
+  name=$(basename "$link")
+  [[ "$name" == *-part* || "$name" == wwn-* || "$name" == *-eui.* ]] && continue
+  if [[ $(readlink -f "$link") == "$disk" ]]; then target=$link; break; fi
+done
+
+echo
+echo "ATENÇÃO: tudo em $disk ($target) será APAGADO."
+confirm=$(ask "Digite '$(basename "$disk")' para confirmar:")
+[[ "$confirm" == "$(basename "$disk")" ]] || die "confirmação não bate, abortando sem mexer em nada"
+
+modlist=""
+for m in "${mods[@]}"; do modlist+=" \"$m\""; done
+cat > "$host/facts.nix" <<EOF
+# Hardware facts only knowable on retangulo itself. Written by
+# machines/retangulo/install.sh on $(date -I) -- rerun it rather than editing.
+{
+  # Disk disko formats (everything on it is wiped).
+  disk = "$target";
+
+  # Kernel modules of the wired NICs, loaded in the initrd so the disk can
+  # be unlocked over SSH.
+  nicModules = [${modlist} ];
+}
+EOF
+
+# --- install -----------------------------------------------------------------
+
+step "disko: particionando, criptografando e montando em /mnt (vai pedir a senha nova do LUKS)"
+disko --mode destroy,format,mount --yes-wipe-all-disks "$host/disko-config.nix"
+
+step "gerando as chaves de host SSH (sistema e initrd) direto no disco criptografado"
+install -d -m 755 /mnt/etc/ssh
+ssh-keygen -q -t ed25519 -N "" -C "root@retangulo" -f "$hostkey"
+install -d -m 700 /mnt/etc/secrets/initrd
+ssh-keygen -q -t ed25519 -N "" -C "root@retangulo-initrd" -f "$initrdkey"
+age=$(ssh_to_age < "$hostkey.pub")
+
+step "criando secrets/retangulo.yaml, cifrado para a chave admin e a chave nova"
+sed -i "s|^\(  - &retangulo \)age1[0-9a-z]*|\1$age|" "$work/.sops.yaml"
+grep -q "&retangulo $age" "$work/.sops.yaml" || die "não consegui atualizar o &retangulo no .sops.yaml"
+printf 'henrique_password_hash: %s\n' "$pwhash" > "$work/secrets/retangulo.yaml"
+(cd "$work" && sops --encrypt --in-place secrets/retangulo.yaml)
+has_recipient "$work/secrets/retangulo.yaml" "$age" || die "secrets/retangulo.yaml não ficou cifrado para a chave do host"
+has_recipient "$work/secrets/retangulo.yaml" "$admin" || die "secrets/retangulo.yaml não ficou cifrado para a chave admin"
+
+step "gerando hardware-configuration.nix"
+nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
+  > "$host/hardware-configuration.nix"
+
+# The flake only sees files git knows about (the secrets file is new).
+git -C "$work" add -A
+
+# Root keeps a password: henrique isn't in wheel, so run0/su (and nrs) ask
+# for root's, and SSH never lets root in anyway.
+step "nixos-install (vai pedir a senha nova do root no fim)"
+nixos-install --root /mnt --flake "$work#retangulo"
+
+step "copiando o repo para /home/henrique/codigos/nexos no retangulo e os arquivos gerados para o pendrive"
+mkdir -p /mnt/home/henrique/codigos
+rm -rf /mnt/home/henrique/codigos/nexos
+cp -a "$work" /mnt/home/henrique/codigos/nexos
+nixos-enter --root /mnt -c 'chown -R henrique:users /home/henrique' 2>/dev/null \
+  || chown -R 1000:100 /mnt/home/henrique
+for f in .sops.yaml secrets/retangulo.yaml machines/retangulo/facts.nix \
+  machines/retangulo/hardware-configuration.nix; do
+  cp "$work/$f" "$repo/$f"
+done
+cp "$hostkey.pub" "$repo/machines/retangulo/ssh_host_ed25519_key.pub"
+cp "$initrdkey.pub" "$repo/machines/retangulo/initrd_ssh_host_ed25519_key.pub"
+
+step "desmontando"
+sync
+swapoff -a 2>/dev/null || true
+umount -R /mnt
+cryptsetup close cryptroot
+
+cat <<EOF
+
+Pronto! Chaves de host do retangulo (confira na primeira conexão):
+  sistema (porta 22):   $(ssh-keygen -lf "$hostkey.pub" 2>/dev/null || ssh-keygen -lf "$repo/machines/retangulo/ssh_host_ed25519_key.pub")
+  initrd  (porta 2222): $(ssh-keygen -lf "$repo/machines/retangulo/initrd_ssh_host_ed25519_key.pub")
+
+Pode dar reboot e tirar o pendrive. A senha do LUKS vai no console ou, de
+outra máquina: ssh -p 2222 root@<ip-do-retangulo>
+Depois, no marvin (os arquivos gerados estão no pendrive): commit de
+.sops.yaml, secrets/retangulo.yaml e machines/retangulo/{facts.nix,
+hardware-configuration.nix,*.pub}.
+EOF

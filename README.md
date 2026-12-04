@@ -5,16 +5,20 @@ then by **user** — each machine gets its own directory under `machines/`,
 and each user gets their own directory under `users/`, so adding a new
 machine or a new user later doesn't require restructuring anything.
 
-One machine today: **marvin** (laptop, dual-booting Windows with Secure Boot on), which runs
-Umbriel with the [Noctalia](https://docs.noctalia.dev) shell for
-`henrique`.
+Two machines today:
+
+- **marvin** (laptop, dual-booting Windows with Secure Boot on), which runs
+  Umbriel with the [Noctalia](https://docs.noctalia.dev) shell for
+  `henrique`;
+- **retangulo** (headless PC), which only runs a [Rex](https://www.superlogical.com/rex)
+  server, reached over SSH.
 
 ## Folder structure
 
 ```
 nexos/
   flake.nix / flake.lock      # inputs (nixpkgs, home-manager, sops-nix, disko, noctalia,
-                              # noctalia-greeter, monitor-settings, helium)
+                              # noctalia-greeter, monitor-settings, rex, helium)
                               # and outputs; hosts are built by mkHost
   .sops.yaml                  # sops-nix: which age key(s) can decrypt which secrets files
   .gitignore                  # keeps keys/ (private keys) out of git
@@ -27,6 +31,13 @@ nexos/
       hardware-configuration.nix # hardware-specific bits (CPU, kernel modules) -- NOT filesystems, disko owns those
       facts.nix                  # disk + PRIME bus IDs, written by install.sh
       install.sh                 # interactive fresh install (see Installing)
+    retangulo/
+      configuration.nix          # Rex (personal server, as henrique), SSH unlock of the disk at boot
+      disko-config.nix           # same layout as marvin's, with a 1G ESP
+      hardware-configuration.nix # placeholder until install.sh generates it
+      facts.nix                  # disk + wired NIC driver (for the initrd), written by install.sh
+      install.sh                 # interactive fresh install: also generates the host keys and secrets file
+      *.pub                      # host public keys (system, initrd), copied out by install.sh
 
   modules/
     nixos/                    # system-level (NixOS) modules, each one feature-scoped
@@ -34,7 +45,8 @@ nexos/
                                  # sops key, home-manager) + imports the modules every host uses
       unfree.nix                 # nexos.unfree: each module lists the unfree packages it needs
       desktop.nix       # marvin: Umbriel + Noctalia greeter (greetd), audio, bluetooth, GUI home config
-      podman-rootless.nix        # rootless Podman (docker alias, socket-activated API)
+      podman-rootless.nix        # marvin: rootless Podman (docker alias, socket-activated API)
+      ssh.nix                    # retangulo: SSH by CA certificate only (henrique + guest accounts), post-quantum + fail2ban
       chrony.nix                 # NTP from NIC.br with NTS
       take-monitor.nix (+ .sh)   # switches shared DDC/CI monitors to whichever host boots
       session-stop-timeout.nix   # 10s (not 90s) for stuck login-session processes on shutdown
@@ -42,7 +54,7 @@ nexos/
     home/                     # home-manager modules (per-user environment, not system config)
       cli.nix                    # git, gh, glow, zoxide, the nrb/nrt/nrs commands (COMMANDS.md)
       devcontainers.nix          # devc-load: builds a dev container image and loads it into Podman, on demand
-      containerlab.nix           # clab / clab-img: containerlab on the host (needs root, via run0)
+      containerlab.nix           # marvin: clab / clab-img, containerlab on the host (needs root, via run0)
       chat.nix                   # Telegram, Vesktop (Discord), ZapFast (WhatsApp)
       design.nix                 # Inkscape
       ai.nix                     # Claude Code + its policy (CLAUDE.md)
@@ -69,8 +81,17 @@ nexos/
     base/ rust/ python/ c/ sql/ web/ netauto/   # each: .devcontainer/devcontainer.json
 
   secrets/
-    marvin.yaml                # sops-encrypted secrets per host (password hash, ...)
+    <host>.yaml                # sops-encrypted secrets per host (password hash, ...);
+                               # retangulo.yaml is created by its install.sh
     README.md                  # how the secrets/sops workflow works, in detail
+
+  ssh/
+    user-ca.pub                # the SSH CA every SSH host trusts (see SSH keys)
+    revoked_keys               # keys revoked with `ssh-ca revogar`
+    guests/<host>              # one account per non-master key on that host, written by `ssh-ca assinar`
+
+  scripts/
+    ssh-ca.sh                  # the SSH CA: init, mestra, assinar, revogar (`ssh-ca` on marvin)
 
   keys/                       # git-ignored. Private keys live here locally: SSH keys, age keys,
                               # plaintext passwords. Never committed.
@@ -87,10 +108,8 @@ nexos/
 
 Every host:
 
-- **Disk** (declared with [disko](https://github.com/nix-community/disko), passphrase asked at boot on the Plymouth splash):
-  - **marvin**: LUKS-encrypted btrfs, subvolumes for `/`, `/home`, `/nix`, plus a btrfs-native swapfile.
+- **Disk** (declared with [disko](https://github.com/nix-community/disko)): LUKS-encrypted btrfs, subvolumes for `/`, `/home`, `/nix`, plus a btrfs-native swapfile. The passphrase is asked at boot: on marvin's Plymouth splash; on retangulo at the console or over SSH (below).
 - **User**: `henrique` (not in wheel: no sudo; root via `su` or `run0`, asking root's password).
-- **Podman**: rootless and daemonless, `docker` aliased to it; a per-user Docker-compatible API socket starts on demand.
 - **Secrets**: managed with [sops-nix](https://github.com/Mic92/sops-nix) + `age`; see `secrets/README.md` for the full secrets workflow (rotating keys, adding new secrets, etc).
 
 **marvin** additionally:
@@ -101,6 +120,63 @@ Every host:
 - **ESP is only 512M**, and each initrd is ~210M (the NVIDIA driver is in it), so `boot.loader.limine.maxGenerations` stays at 2 at most. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
 - **NVIDIA PRIME** offload (GTX 1650 + Intel iGPU); Umbriel renders on Intel, since it can't drive the Intel-wired panel otherwise; fullscreen games reach the NVIDIA-wired HDMI port through direct scanout.
 - **Gaming**: Steam, Lutris, MangoHud, PCSX2. AppImages (e.g. game recomps) run directly, through `appimage-run` via binfmt.
+- **Podman**: rootless and daemonless, `docker` aliased to it; a per-user Docker-compatible API socket starts on demand. Dev containers and containerlab run on it.
+
+**retangulo** additionally:
+
+- **Rex**: henrique's personal Rex server, a systemd user service kept running by linger, on a Unix socket only. Reach it over SSH: `rex -S ssh://henrique@retangulo`, or `rex hosts add retangulo ssh://henrique@retangulo` once. Logs: `journalctl --user -u rex`. `nix flake update rex` moves to the newest stable release.
+- **SSH** (`modules/nixos/ssh.nix`): henrique by the master key, plus one account per other key; certificates from the nexos SSH CA only (see [SSH keys](#ssh-keys)), post-quantum key exchange only (OpenSSH >= 9.9), fail2ban after 3 failures. Its host key is also the host's sops identity (converted to age), so no age key file is carried around.
+- **Unlocking the disk remotely**: the initrd brings up the wired NIC by DHCP and runs an sshd on port 2222 with its own host key: `ssh -p 2222 root@retangulo` goes straight to the LUKS prompt and disconnects once the disk is open. Needs a cable: Wi-Fi isn't brought up in the initrd.
+- **No desktop, no containers**: just common.nix's terminal setup, systemd-boot, and a 1G ESP.
+
+## SSH keys
+
+The SSH hosts don't keep a list of keys: they trust one **CA**, and a key
+gets in by carrying a certificate signed by it. The certificate's
+principal says which account it opens:
+
+- `henrique`: the **master key**, and only it. henrique on every host
+  that imports `modules/nixos/ssh.nix`, and no other account. It's also
+  the only key the initrd's sshd takes (unlocking the disk on port 2222).
+- `<user>@<host>`: **every other key**, each with an account of its own:
+  `<user>` on `<host>` only, valid for a year. The accounts are listed in
+  `ssh/guests/<host>`, one per line, and ssh.nix creates them: no
+  password, not in wheel, in only by SSH with that certificate.
+
+Keys listed in `ssh/revoked_keys` are refused everywhere.
+
+Both private keys live on the stick, in `keys/` (next to `admin.age`),
+passphrase-protected:
+
+| File | What it is |
+|---|---|
+| `keys/ssh-ca` | The CA. Only signs keys, never logs in. Its public half is `ssh/user-ca.pub` here. |
+| `keys/mestra` (+ `-cert.pub`) | The master key: principal `henrique`, no expiry. |
+
+On marvin, with the stick mounted, `ssh-ca` (`scripts/ssh-ca.sh`) does the rest:
+
+| Command | What it does |
+|---|---|
+| `ssh-ca init` | Creates the CA and the master key on the stick, signs the master, copies the CA's public key to `ssh/user-ca.pub`. Once. |
+| `ssh-ca mestra` | Loads the master key and its certificate into ssh-agent for 12h (asks its passphrase). |
+| `ssh-ca assinar KEY.pub HOST USER` | Signs another device's public key for account `USER` on `HOST`, valid for a year, and adds `USER` to `ssh/guests/HOST`. The certificate (`KEY-cert.pub`) goes next to that device's private key. |
+| `ssh-ca revogar KEY.pub` | Adds the key to `ssh/revoked_keys`: commit and rebuild the hosts, and every certificate of it stops working. |
+
+A new device: `ssh-keygen -t ed25519` on it, bring its `.pub` to marvin,
+`ssh-ca assinar`, take the `-cert.pub` back, then commit and rebuild that
+host so the account exists. From the device: `ssh USER@HOST`, or
+`rex -S ssh://USER@HOST` (Rex is on every account's PATH on retangulo).
+A new host: import `modules/nixos/ssh.nix`, and the master key already
+gets in as henrique. Keep a copy of `keys/ssh-ca` and `keys/mestra` off
+the stick: losing it means no new key can be signed.
+
+Removing a line from `ssh/guests/<host>` removes the account from the
+config (NixOS keeps its home directory); revoke the key too, or its
+certificate would open the account again if the name came back.
+
+The stick is exFAT, where every file shows up as 0755, and ssh refuses a
+private key that others could read; `ssh-ca` copies each key, 0600, to
+`$XDG_RUNTIME_DIR` (RAM) and deletes the copy right after.
 
 ## Day to day
 
@@ -156,6 +232,19 @@ The `nrb`/`nrt`/`nrs` commands only exist once this config has been applied, so 
 > `hardware-configuration.nix` afterwards. Secure Boot (see
 > [What's configured](#whats-configured)) needs its keys created and
 > enrolled by hand afterwards, with Secure Boot off until then.
+>
+> **retangulo:** `sudo bash machines/retangulo/install.sh`, from the
+> unstable ISO with this repo on a stick and a network cable in. Besides
+> the disk and `facts.nix` (disk + the wired NIC's driver), it generates
+> the SSH host keys (system and initrd) on the encrypted disk, asks for
+> henrique's password and creates `secrets/retangulo.yaml` encrypted for
+> the admin and host public keys (the admin key itself isn't needed),
+> then installs. The generated files are copied back to the stick:
+> commit `.sops.yaml`, `secrets/retangulo.yaml` and
+> `machines/retangulo/{facts.nix,hardware-configuration.nix,*.pub}`.
+> Until then retangulo doesn't build here (its secrets file doesn't exist yet).
+> Before installing, run `ssh-ca init` once (see [SSH keys](#ssh-keys)) and
+> commit `ssh/user-ca.pub`: without it nobody can log in, and the build refuses.
 
 1. **Boot the [NixOS installer ISO](https://nixos.org/download)** on the target machine, get networking up (`ip a`, or `nmtui` if using the graphical ISO).
 

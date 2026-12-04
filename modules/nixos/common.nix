@@ -5,7 +5,6 @@
   # only keeps what's specific to that machine.
   imports = [
     ./unfree.nix
-    ./podman-rootless.nix
     ./chrony.nix
     ./ad-block.nix
     ./dns.nix

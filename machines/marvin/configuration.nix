@@ -19,6 +19,9 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/common.nix
+    # Containers (rootless Podman, dev containers, containerlab) are
+    # marvin's alone: retangulo only runs Rex.
+    ../../modules/nixos/podman-rootless.nix
     # No SSH server: marvin is a laptop roaming arbitrary Wi-Fi networks
     # and never needs to accept SSH.
     ../../modules/nixos/desktop.nix
@@ -45,7 +48,10 @@ in
     users = [ "henrique" ];
     fullSpeed.enable = true;
   };
-  home-manager.users.henrique.imports = [ inputs.noctalia-ideapad-fan.homeManagerModules.default ];
+  home-manager.users.henrique.imports = [
+    inputs.noctalia-ideapad-fan.homeManagerModules.default
+    ../../modules/home/containerlab.nix
+  ];
   home-manager.users.henrique.programs.noctalia-ideapad-fan.enable = true;
 
   # unar: free RAR (incl. RAR5) extractor, unlike unfree unrar.
@@ -294,6 +300,18 @@ in
     pkgs.codex
     # Torrent client (Qt GUI).
     pkgs.qbittorrent
+    # The nexos SSH CA (scripts/ssh-ca.sh): signs, loads and revokes the
+    # keys the SSH hosts (modules/nixos/ssh.nix) let in. Run from marvin,
+    # where the stick with the CA gets plugged in; it writes into the
+    # checkout nh uses, not the store copy.
+    (pkgs.writeShellApplication {
+      name = "ssh-ca";
+      runtimeInputs = [ pkgs.openssh pkgs.coreutils pkgs.gnugrep pkgs.gnused ];
+      text = ''
+        export NEXOS_REPO=''${NEXOS_REPO:-${config.programs.nh.flake}}
+        exec bash ${../../scripts/ssh-ca.sh} "$@"
+      '';
+    })
     (pkgs.writeShellApplication {
       name = "patch_switch";
       runtimeInputs = [ pkgs.python3 pkgs.util-linux pkgs.udisks pkgs.coreutils ];
