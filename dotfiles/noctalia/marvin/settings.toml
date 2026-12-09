@@ -238,17 +238,20 @@ wallpaper_scheme = "m3-content"
     community_ids = [ "ungoogled-chromium", "discord", "telegram", "zed" ]
     enable_community_templates = true
 
-[wallpaper.default]
-path = "/home/henrique/Pictures/tama.png"
+[wallpaper]
+directory = "/home/henrique/Pictures/Wallpapers"
 
-[wallpaper.last]
-path = "/home/henrique/Pictures/tama.png"
+    [wallpaper.default]
+    path = "/home/henrique/Pictures/Wallpapers/9717bb1fb6e053c9a10e7b6efdb4235c.jpg"
 
-[wallpaper.monitors.HDMI-A-1]
-path = "/home/henrique/Pictures/tama.png"
+    [wallpaper.last]
+    path = "/home/henrique/Pictures/Wallpapers/9717bb1fb6e053c9a10e7b6efdb4235c.jpg"
 
-[wallpaper.monitors.eDP-1]
-path = "/home/henrique/Pictures/tama.png"
+    [wallpaper.monitors.HDMI-A-1]
+    path = "/home/henrique/Pictures/Wallpapers/9717bb1fb6e053c9a10e7b6efdb4235c.jpg"
+
+    [wallpaper.monitors.eDP-1]
+    path = "/home/henrique/Pictures/Wallpapers/9717bb1fb6e053c9a10e7b6efdb4235c.jpg"
 
 [widget.clock]
 capsule = true

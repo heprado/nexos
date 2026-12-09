@@ -296,8 +296,6 @@ in
     # Quickshell's own CLI (`qs`), for running shell configs by hand.
     # Noctalia bundles Quickshell but doesn't put it on PATH.
     pkgs.quickshell
-    # OpenAI's coding agent; reads ~/.codex/AGENTS.md (modules/home/ai.nix).
-    pkgs.codex
     # Torrent client (Qt GUI).
     pkgs.qbittorrent
     # The nexos SSH CA (scripts/ssh-ca.sh): signs, loads and revokes the
