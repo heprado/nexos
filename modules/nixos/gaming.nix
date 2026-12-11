@@ -21,7 +21,7 @@
   };
 
   # Steam (see modules/nixos/unfree.nix).
-  nexos.unfree = [ "steam" "steam-unwrapped" "steam-original" "steam-run" ];
+  nexos.unfree = [ "steam" "steam-unwrapped" "steam-original" "steam-run" "osu-lazer" ];
 
   # Best-effort launcher entries for every installed Steam game and non-Steam
   # shortcut (e.g. Battle.net), regenerated at login and whenever a game is

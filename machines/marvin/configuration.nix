@@ -1,6 +1,10 @@
 { config, lib, pkgs, inputs, ... }:
 let
   facts = import ./facts.nix;
+  # ExecCondition for NVIDIA userspace services: true only while the loaded
+  # kernel module is this config's driver (false between a driver update and
+  # the reboot that loads the new module).
+  nvidiaModuleMatches = "${pkgs.gnugrep}/bin/grep -qwF ${config.hardware.nvidia.package.version} /proc/driver/nvidia/version";
   # nixpkgs' nvidia-offload (prime.offload.enableOffloadCmd), plus
   # VK_ICD_FILENAMES. __VK_LAYER_NV_optimus only puts the NVIDIA GPU first
   # in the Vulkan device list; Darling (darling-lol) still got the Intel GPU
@@ -112,7 +116,6 @@ in
   # modules/nixos/plymouth-tama (imported above).
   boot.initrd.kernelModules = [ "i915" "nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm" ];
 
-
   # GPU: NVIDIA GTX 1650 (Turing/TU117) + Intel UHD (Comet Lake-H) hybrid
   # graphics, PRIME offload -- Intel iGPU stays the default renderer
   # (battery-friendly), NVIDIA is available on demand for games.
@@ -153,6 +156,14 @@ in
   # nvidia-persistenced keeps the driver (and so the clock lock) alive when no
   # program has the GPU open; the cap was only verified with it enabled.
   hardware.nvidia.nvidiaPersistenced = true;
+  # Same driver-update trap as nvidia-clock-cap below: the new daemon can't
+  # talk to the old kernel module (2026-12-11, 620.73.04 -> 620.85.02), so
+  # restarting it on a switch fails the switch. Keep the old daemon running
+  # until the reboot, and skip -- not fail -- a start against the old module.
+  systemd.services.nvidia-persistenced = {
+    restartIfChanged = false;
+    serviceConfig.ExecCondition = nvidiaModuleMatches;
+  };
   systemd.services.nvidia-clock-cap =
     let
       smi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi";
@@ -172,7 +183,7 @@ in
       serviceConfig = {
         # If the unit gets started anyway (it was stopped or failed), skip
         # it -- not fail -- while the loaded module isn't this driver.
-        ExecCondition = "${pkgs.gnugrep}/bin/grep -qwF ${config.hardware.nvidia.package.version} /proc/driver/nvidia/version";
+        ExecCondition = nvidiaModuleMatches;
         Type = "oneshot";
         RemainAfterExit = true;
         ExecStart = "${smi} -lgc 300,${toString capMhz}";

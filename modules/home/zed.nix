@@ -10,7 +10,7 @@
       name = "zed-editor-ide";
       paths = [ pkgs.zed-editor ];
       postBuild = ''
-        ln -s ${pkgs.zed-editor}/bin/zeditor $out/bin/IDE
+        ln -s ${pkgs.zed-editor}/bin/zeditor $out/bin/ide
       '';
     })
   ];

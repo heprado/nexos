@@ -2,10 +2,6 @@
 {
   home.packages = [
     pkgs.telegram-desktop
-    # Vesktop instead of the official Discord client: it loads CSS themes,
-    # so it follows the Noctalia palette (the "discord" community template
-    # in modules/nixos/desktop.nix). Same account and servers.
-    pkgs.vesktop
   ];
 
   # Noctalia's "telegram" template (modules/nixos/desktop.nix) renders into
