@@ -1,9 +1,5 @@
 { pkgs, ... }:
 {
-  # Projects open in dev containers (templates/<lang>/.devcontainer), whose
-  # images come from this flake -- see devcontainers.nix.
-  imports = [ ./devcontainers.nix ];
-
   # Zed, wrapped so the launch command is `IDE` instead of `zeditor`.
   home.packages = [
     (pkgs.symlinkJoin {

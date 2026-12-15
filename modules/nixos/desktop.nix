@@ -261,8 +261,8 @@ let
         # carries its own copy on its wrapper's PATH and doesn't need this.
         pkgs.wlr-randr
         # Remote VDI access. The tarball can't be fetched automatically (Citrix's
-        # EULA requires a manual, logged-in download); it needs adding to
-        # nexos.unfree and the nix-prefetch-url step in the message below
+        # EULA requires a manual, logged-in download); it needs
+        # the nix-prefetch-url step in the message below
         # before this will build.
         # nixpkgs pins 26.04.0.105, which Citrix has since pulled from their
         # downloads page -- overridden here to the newest build actually

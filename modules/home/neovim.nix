@@ -10,10 +10,8 @@
     withRuby = false;
     withPython3 = false;
 
-    # Deliberately no extraPackages for language LSPs/toolchains here --
-    # toolchains live in each project's dev container (see the flake
-    # `templates` output and devcontainers/images.nix), so the host only
-    # carries the editor itself.
+    # Deliberately no extraPackages for language LSPs/toolchains here: the
+    # host only carries the editor itself.
     plugins = with pkgs.vimPlugins; [
       nvim-lspconfig
       blink-cmp

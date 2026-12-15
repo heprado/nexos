@@ -4,7 +4,6 @@
   # (desktop.nix) is imported by the hosts that want it. machines/<name>/configuration.nix
   # only keeps what's specific to that machine.
   imports = [
-    ./unfree.nix
     ./chrony.nix
     ./ad-block.nix
     ./dns.nix
@@ -27,10 +26,11 @@
     trusted-users = [ "root" ];
   };
 
-  # Short alias for this flake itself, so the per-language dev container
-  # templates (see flake.nix's `templates` output) can be pulled with
-  # `nix flake init -t nexos#rust` instead of the full repo path.
+  # Short alias for this flake itself (`nexos#...` instead of the full repo
+  # path).
   nix.registry.nexos.flake = self;
+
+  nixpkgs.config.allowUnfree = true;
 
   # Hex dumps (`xxd file`, `xxd -r` to patch back), on every host and for
   # root too.

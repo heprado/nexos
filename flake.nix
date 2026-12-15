@@ -56,57 +56,6 @@
   };
 
   outputs = { self, nixpkgs, home-manager, sops-nix, disko, noctalia-greeter, ... }@inputs: {
-    # Dev containers for henrique's project repos (not this one): `nix
-    # flake init -t nexos#<name>` drops in a .devcontainer/devcontainer.json
-    # whose image is built here (devcontainers/images.nix) and loaded into
-    # rootless Podman on demand by devc-load (modules/home/devcontainers.nix).
-    # Zed opens the project inside it; toolchains and language servers
-    # live in the container, never on the host.
-    templates = {
-      base = {
-        path = ./templates/base;
-        description = "Dev container: shell, git and coreutils only";
-      };
-      rust = {
-        path = ./templates/rust;
-        description = "Dev container: rustc, cargo, rust-analyzer, clippy, rustfmt";
-      };
-      python = {
-        path = ./templates/python;
-        description = "Dev container: python3, uv, basedpyright, ruff";
-      };
-      c = {
-        path = ./templates/c;
-        description = "Dev container: gcc, make, cmake, gdb (Zed fetches clangd itself)";
-      };
-      sql = {
-        path = ./templates/sql;
-        description = "Dev container: Postgres (in the container) and sqls";
-      };
-      netauto = {
-        path = ./templates/netauto;
-        description = "Dev container: network automation (gnmic, ansible, terraform, pyang) + Claude Code";
-      };
-      web = {
-        path = ./templates/web;
-        description = "Dev container: node, typescript, typescript-language-server, eslint, prettier";
-      };
-    };
-
-    # The images, built by `devc-load <name>` (each is a script that
-    # streams the image into `podman load`). Their own pkgs, to allow the
-    # unfree packages an image carries (terraform and claude-code, in
-    # netauto) without touching the systems' nixpkgs.
-    packages.x86_64-linux = nixpkgs.lib.mapAttrs' (name: img:
-      nixpkgs.lib.nameValuePair "devcontainer-${name}" img)
-      (import ./devcontainers/images.nix {
-        pkgs = import nixpkgs {
-          system = "x86_64-linux";
-          config.allowUnfreePredicate = pkg:
-            builtins.elem (nixpkgs.lib.getName pkg) [ "terraform" "claude-code" ];
-        };
-      });
-
     nixosConfigurations =
       let
         # Each host is machines/<name>/{configuration,disko-config}.nix

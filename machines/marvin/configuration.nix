@@ -23,9 +23,6 @@ in
   imports = [
     ./hardware-configuration.nix
     ../../modules/nixos/common.nix
-    # Containers (rootless Podman, dev containers, containerlab) are
-    # marvin's alone.
-    ../../modules/nixos/podman-rootless.nix
     # No SSH server: marvin is a laptop roaming arbitrary Wi-Fi networks
     # and never needs to accept SSH.
     ../../modules/nixos/desktop.nix
@@ -54,7 +51,6 @@ in
   };
   home-manager.users.henrique.imports = [
     inputs.noctalia-ideapad-fan.homeManagerModules.default
-    ../../modules/home/containerlab.nix
   ];
   home-manager.users.henrique.programs.noctalia-ideapad-fan.enable = true;
 
@@ -285,23 +281,12 @@ in
   };
   programs.steam.remotePlay.openFirewall = lib.mkForce false;
 
-  # ~/codigos/compartilhamento-de-video-legal publishes its nginx on
-  # 192.168.15.141 from rootless Podman. rootless containers can only bind
-  # ports < 1024 by lowering net.ipv4.ip_unprivileged_port_start host-wide,
-  # which would let ANY process bind 443-1023, so keep the kernel default
-  # and bind the container to a high port instead (e.g. 8443); if 443 must
-  # answer, run a privileged redirector (socat/redir) as root. 443 is
-  # deliberately NOT in allowedTCP/UDPPorts above: only marvin itself
-  # (loopback path to its own IP) reaches it, never the LAN.
-
   # Builds aarch64 NixOS systems (~/codigos/nixos-switch, the Switch Lite)
   # through QEMU user emulation, so their packages come from the binary
   # cache instead of being cross-compiled from source; also registers
   # aarch64-linux as an extra platform for the nix daemon.
   boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
-  # The proprietary driver above (see modules/nixos/unfree.nix).
-  nexos.unfree = [ "nvidia-x11" "nvidia-kernel-modules" "nvidia-settings" "nvidia-persistenced" ];
 
   home-manager.users.henrique.home.packages = [
     # Quickshell's own CLI (`qs`), for running shell configs by hand.

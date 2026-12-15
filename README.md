@@ -43,9 +43,7 @@ nexos/
     nixos/                    # system-level (NixOS) modules, each one feature-scoped
       common.nix                 # what every host shares, terminal only (nix settings, nh, locale, kernel, boot console,
                                  # sops key, home-manager) + imports the modules every host uses
-      unfree.nix                 # nexos.unfree: each module lists the unfree packages it needs
       desktop.nix       # marvin: Umbriel + Noctalia greeter (greetd), audio, bluetooth, GUI home config
-      podman-rootless.nix        # marvin: rootless Podman (docker alias, socket-activated API)
       ssh.nix                    # retangulo: SSH by CA certificate only (henrique + guest accounts), post-quantum + fail2ban
       chrony.nix                 # NTP from NIC.br with NTS
       take-monitor.nix (+ .sh)   # switches shared DDC/CI monitors to whichever host boots
@@ -53,8 +51,6 @@ nexos/
       gaming.nix                 # marvin: Steam, Lutris, MangoHud, PCSX2, AppImages via binfmt
     home/                     # home-manager modules (per-user environment, not system config)
       cli.nix                    # git, gh, glow, zoxide, the nrb/nrt/nrs commands (COMMANDS.md)
-      devcontainers.nix          # devc-load: builds a dev container image and loads it into Podman, on demand
-      containerlab.nix           # marvin: clab / clab-img, containerlab on the host (needs root, via run0)
       chat.nix                   # Telegram, Vesktop (Discord), ZapFast (WhatsApp)
       design.nix                 # Inkscape
       ai.nix                     # Claude Code + its policy (CLAUDE.md)
@@ -72,13 +68,6 @@ nexos/
 
   dotfiles/
     noctalia/<host>/settings.toml  # Noctalia control-center settings, synced on every rebuild (see below)
-
-  devcontainers/
-    images.nix                 # dev container images built with Nix (dockerTools), one per language
-
-  templates/                  # per-language dev containers, meant to be dropped into OTHER
-                              # project repos (not used here) via `nix flake init -t`
-    base/ rust/ python/ c/ sql/ web/ netauto/   # each: .devcontainer/devcontainer.json
 
   secrets/
     senhas.yaml                # sops-encrypted, for every host: henrique's and root's password hashes
@@ -102,7 +91,7 @@ nexos/
 - New user (on an existing machine) → new folder under `users/`, import it from that machine's `configuration.nix`.
 - New system-wide feature → new file under `modules/nixos/`, imported by `common.nix` (every host) or by whichever machine(s) need it.
 - New personal tool/dotfile → new file under `modules/home/`, imported by whichever user(s) want it.
-- Unfree package → add its name to `nexos.unfree` in the module that uses it.
+- Unfree packages are allowed on every host (`nixpkgs.config.allowUnfree` in `modules/nixos/common.nix`).
 
 ## What's configured
 
@@ -120,7 +109,6 @@ Every host:
 - **ESP is only 512M**, and each initrd is ~210M (the NVIDIA driver is in it), so `boot.loader.limine.maxGenerations` stays at 2 at most. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
 - **NVIDIA PRIME** offload (GTX 1650 + Intel iGPU); Umbriel renders on Intel, since it can't drive the Intel-wired panel otherwise; fullscreen games reach the NVIDIA-wired HDMI port through direct scanout.
 - **Gaming**: Steam, Lutris, MangoHud, PCSX2. AppImages (e.g. game recomps) run directly, through `appimage-run` via binfmt.
-- **Podman**: rootless and daemonless, `docker` aliased to it; a per-user Docker-compatible API socket starts on demand. Dev containers and containerlab run on it.
 
 **retangulo** additionally:
 
@@ -309,73 +297,6 @@ Use this if the machine already has *some* NixOS installation and you're switchi
    ```sh
    sudo nixos-rebuild switch --flake .#<host>
    ```
-
-## Using the dev container templates
-
-Toolchains never live on the host. Each project runs in a **dev
-container** whose image is built by this flake (`devcontainers/images.nix`)
-from the same nixpkgs as the system — no Debian, no registry pull — and
-loaded into `henrique`'s rootless Podman **on demand** by `devc-load
-<lang>` (`modules/home/devcontainers.nix`), which each template runs as
-its `initializeCommand`: opening the project loads its image if Podman
-doesn't have that version yet. The images are not part of the system, so
-they cost nothing until a project uses them. Zed opens the project inside
-the container (`use_podman = true` in `modules/home/zed.nix`).
-
-The `templates/` folder holds one per language — `base` (shell + git
-only), `rust`, `python`, `c`, `sql`, `web` (JS/TS), `netauto` (gnmic,
-ansible, terraform, pyang, Claude Code) — meant to be dropped
-into your *other* project repos, not used inside `nexos` itself.
-
-1. **Drop the template into your project** (once per project):
-   ```sh
-   cd ~/codigos/my-project
-   nix flake init -t nexos#rust   # or #base, #python, #c, #sql, #web
-   ```
-   This adds `.devcontainer/devcontainer.json`. `nexos` here is a short
-   alias for this flake, registered via `nix.registry.nexos` in
-   `modules/nixos/common.nix`.
-
-2. **Open it in Zed** (`IDE`) and pick the dev container when Zed offers
-   it (or from the command palette). Zed starts the container and runs its
-   remote server there — already in the image, same version as the host's
-   Zed, so nothing is downloaded.
-
-What every image has:
-
-- user `dev` (uid 1000). The templates run with `--userns=keep-id`, so
-  `dev` is your own uid on the bind-mounted repo: files stay yours, and
-  nothing else of your home is visible inside;
-- coreutils, bash, git (minimal), curl, CA certificates;
-- [nix-ld](https://github.com/nix-community/nix-ld) as
-  `/lib64/ld-linux-x86-64.so.2`, so generic Linux binaries (language
-  servers and extensions Zed downloads, prebuilt tools) run as on a
-  regular distro.
-
-`sql` also runs Postgres inside the container (`postStartCommand:
-pg-start`): socket in `/tmp`, database `app`, user `dev`, no password;
-its data lives in a Podman volume per project (`pgdata-<repo>`), so it
-survives rebuilding the container.
-
-`c` has gcc, make, cmake and gdb but no clangd: it would bring ~1.5 GiB
-of libclang/libllvm, and Zed downloads the latest clangd into the
-container by itself.
-
-`netauto` is for network-automation projects (the CCNP DC labs): gnmic,
-ansible (with its collections, `cisco.nxos` included), terraform (unfree,
-allowed for the images only in `flake.nix`), pyang and Claude Code (its
-login and settings live in the `claude-netauto` volume, shared by every
-netauto project, so you log in once). The labs themselves don't
-run in it: containerlab needs root, so it lives on the host
-(`modules/home/containerlab.nix`): `clab deploy -t <topo>.clab.yml` from a
-host terminal elevates with run0 and uses root's Podman, and `clab-img
-<image>` copies an image from your rootless store to root's.
-
-To try an image without Zed: `devc-load rust`, then
-`podman run --rm -it --userns=keep-id localhost/nexos/devcontainer-rust`.
-After a rebuild that updates Zed, `devc-load` with no arguments refreshes
-every nexos image Podman already has. To add a tool to a language, add it
-to that image in `devcontainers/images.nix` and rebuild.
 
 ## Verifying before you trust it on real hardware
 

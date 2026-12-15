@@ -14,7 +14,6 @@
   # run0) would fail outright; ask for root's password instead.
   security.polkit.adminIdentities = [ "unix-user:0" ];
 
-  nexos.unfree = [ "claude-code" ];
   users.users.henrique = {
     isNormalUser = true;
     shell = pkgs.bashInteractive;
