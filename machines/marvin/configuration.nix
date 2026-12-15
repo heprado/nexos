@@ -34,6 +34,12 @@ in
 
   networking.hostName = "marvin";
 
+  # For containerlab. Access to the Docker socket is as good as root, so the
+  # socket belongs to root instead of the docker group: only sudo reaches it,
+  # even if a user ends up in that group.
+  virtualisation.docker.enable = true;
+  systemd.sockets.docker.socketConfig.SocketGroup = lib.mkForce "root";
+
   # Quiet / normal / auto / game presets in a Noctalia bar widget, each setting the
   # firmware fan mode together with the power profile. The firmware's
   # default fan mode barely spins the fan up under load, and CPU and GPU
