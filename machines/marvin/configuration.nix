@@ -35,7 +35,7 @@ in
   networking.hostName = "marvin";
 
   # For containerlab. Access to the Docker socket is as good as root, so the
-  # socket belongs to root instead of the docker group: only sudo reaches it,
+  # socket belongs to root instead of the docker group: only root reaches it,
   # even if a user ends up in that group.
   virtualisation.docker.enable = true;
   systemd.sockets.docker.socketConfig.SocketGroup = lib.mkForce "root";

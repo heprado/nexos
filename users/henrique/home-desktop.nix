@@ -10,8 +10,8 @@
     ../../modules/home/documents.nix
   ];
 
-  # xdg-open is used by GUI apps and development tools to open URLs/files.
   home.packages = [ pkgs.xdg-utils ];
+  
 
   # home-manager now owns ~/.config/mimeapps.list (read-only symlink), so
   # apps can no longer write their own associations there -- every default
