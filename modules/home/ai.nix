@@ -115,5 +115,14 @@ in
       ./.)).inputs.nixpkgs.outPath'`. Use `nix log <drv>` for the failure,
       `nix derivation show` / `nix why-depends` for the derivation, and
       the package's `.nix` file in that store path for the fix.
+    - Every machine here runs NixOS: interpreters and tools such as
+      python3, node, jq or gcc are usually not on PATH, so don't probe
+      for them with `which` or try them first. If the project has a
+      flake or shell.nix, use its shell (`nix develop -c <cmd>`);
+      otherwise run what you need straight from nixpkgs, e.g. `nix
+      shell nixpkgs#python3 -c python3 script.py` or `nix shell
+      nixpkgs#nodejs -c node ...`. Several at once: `nix shell
+      nixpkgs#python3 nixpkgs#jq -c ...`. Never install anything
+      globally (`nix profile install`, `pip install --user`) to get a tool.
   '';
 }
