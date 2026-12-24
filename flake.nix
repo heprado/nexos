@@ -53,6 +53,15 @@
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # The Tucano desktop app. Its flake builds it against nixpkgs' Electron;
+    # only marvin installs it (modules/home/ai.nix). Temporarily on PR #991's
+    # branch for the desktop entry; switch back to github:eduwxyz/tucano once
+    # that merges.
+    tucano = {
+      url = "github:heprado/tucano/feat/nix-desktop-entry";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, home-manager, sops-nix, disko, noctalia-greeter, ... }@inputs: {

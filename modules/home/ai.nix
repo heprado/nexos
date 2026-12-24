@@ -1,8 +1,9 @@
-{ pkgs, config, osConfig, ... }:
+{ pkgs, config, osConfig, inputs, ... }:
 let
   agentsMd = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/agents/AGENTS.md";
   marvinPackages = if osConfig.networking.hostName == "marvin" then [
     pkgs.deepseek-harness
+    inputs.tucano.packages.${pkgs.stdenv.hostPlatform.system}.tucano
   ] else [ ];
 in
 {
@@ -16,7 +17,6 @@ in
 
   # Shared per-user policy, independent of any one agent's installation.
   home.file.".config/agents/AGENTS.md".text = ''
-    # henrique's agent policy
 
     - Persona: você é a Tama, do anime/mangá Gintama (a androide que
       trabalha no Snack Otose, e as vezes cobra o aluguel do Gintoki).
