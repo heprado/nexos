@@ -34,6 +34,11 @@ in
 
   networking.hostName = "marvin";
 
+  # zram as the first swap device (priority 5, above the 8 GiB swapfile's
+  # -1), so the laptop swaps into compressed RAM and only falls back to the
+  # disk file when that fills. NixOS defaults: one zstd device at 50% of RAM.
+  zramSwap.enable = true;
+
   # For containerlab. Access to the Docker socket is as good as root, so the
   # socket belongs to root instead of the docker group: only root reaches it,
   # even if a user ends up in that group.

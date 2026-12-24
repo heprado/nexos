@@ -107,8 +107,9 @@ let
 
       programs.foot.enable = true;
 
-      # Nix snowflake rendered via sixel in Brazil's colours, with room
-      # between the image and the terminal edge.
+      # Nix snowflake rendered via sixel in two neutral greys: the dark
+      # snowflake is #666 and the light one #8c8c8c, so the logo stays
+      # readable on both white and black terminal backgrounds.
       # A config file without "modules" shows no modules at all (only the
       # logo), so the list below is fastfetch's own default, copied from what
       # `fastfetch -c none --gen-config` writes.
@@ -117,11 +118,11 @@ let
         settings = {
           logo = {
             type = "sixel";
-            source = "${pkgs.runCommand "nix-snowflake-br.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
-              sed -e 's/#415e9a/#009739/g; s/#4a6baf/#009739/g; s/#5277c3/#009739/g' \
-                  -e 's/#699ad7/#FEDD00/g; s/#7eb1dd/#FEDD00/g; s/#7ebae4/#FEDD00/g' \
-                ${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg > br.svg
-              rsvg-convert -w 256 -h 256 br.svg -o $out
+            source = "${pkgs.runCommand "nix-snowflake-gray.png" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+              sed -e 's/#415e9a/#666666/g; s/#4a6baf/#666666/g; s/#5277c3/#666666/g' \
+                  -e 's/#699ad7/#8c8c8c/g; s/#7eb1dd/#8c8c8c/g; s/#7ebae4/#8c8c8c/g' \
+                ${pkgs.nixos-icons}/share/icons/hicolor/scalable/apps/nix-snowflake.svg > gray.svg
+              rsvg-convert -w 256 -h 256 gray.svg -o $out
             ''}";
             width = 30;
             height = 15;
