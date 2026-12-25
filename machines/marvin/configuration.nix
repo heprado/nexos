@@ -39,12 +39,6 @@ in
   # disk file when that fills. NixOS defaults: one zstd device at 50% of RAM.
   zramSwap.enable = true;
 
-  # For containerlab. Access to the Docker socket is as good as root, so the
-  # socket belongs to root instead of the docker group: only root reaches it,
-  # even if a user ends up in that group.
-  virtualisation.docker.enable = true;
-  systemd.sockets.docker.socketConfig.SocketGroup = lib.mkForce "root";
-
   # Quiet / normal / auto / game presets in a Noctalia bar widget, each setting the
   # firmware fan mode together with the power profile. The firmware's
   # default fan mode barely spins the fan up under load, and CPU and GPU
