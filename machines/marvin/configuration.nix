@@ -249,9 +249,10 @@ in
       __NV_PRIME_RENDER_OFFLOAD = "1";
       __NV_PRIME_RENDER_OFFLOAD_PROVIDER = "NVIDIA-G0";
       __VK_LAYER_NV_optimus = "NVIDIA_only";
-      # Use Xwayland for Proton games; some games do not capture keyboard
-      # input correctly with Wine's native Wayland driver.
-      PROTON_ENABLE_WAYLAND = "0";
+      # Let Proton use Wine's native Wayland driver. If a title has
+      # keyboard/input problems, set PROTON_ENABLE_WAYLAND=0 in its launch
+      # options; XWayland remains available for it.
+      PROTON_ENABLE_WAYLAND = "1";
     };
   };
 
