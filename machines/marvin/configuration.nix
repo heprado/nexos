@@ -34,6 +34,11 @@ in
 
   networking.hostName = "marvin";
 
+  # Nothing on this laptop needs network-online.target at boot (no SSH, no
+  # Docker daemon), so don't hold up the desktop waiting for a connection.
+  # NetworkManager itself still starts normally.
+  systemd.services.NetworkManager-wait-online.enable = false;
+
   # zram as the first swap device (priority 5, above the 8 GiB swapfile's
   # -1), so the laptop swaps into compressed RAM and only falls back to the
   # disk file when that fills. NixOS defaults: one zstd device at 50% of RAM.
