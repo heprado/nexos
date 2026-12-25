@@ -32,6 +32,21 @@
 
   nixpkgs.config.allowUnfree = true;
 
+  # nixpkgs' gnustep-base 1.29.0 configure test fails with clang 23
+  # ("does not appear to implement the -fconstant-string-class option"),
+  # which breaks unar. This is the upstream workaround from
+  # <https://github.com/gnustep/libs-base/issues/589>; drop the overlay
+  # once nixpkgs carries it.
+  nixpkgs.overlays = [
+    (final: prev: {
+      gnustep-base = prev.gnustep-base.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [
+          ../../patches/gnustep-base-clang-23.patch
+        ];
+      });
+    })
+  ];
+
   # Hex dumps (`xxd file`, `xxd -r` to patch back), on every host and for
   # root too.
   environment.systemPackages = [ pkgs.xxd ];
