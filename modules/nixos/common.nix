@@ -44,6 +44,11 @@
           ../../patches/gnustep-base-clang-23.patch
           ../../patches/gnustep-base-clang-23-block.patch
         ];
+        # clang 23's DFA jump threading miscompiles GSPrivateFormat
+        # (llvm/llvm-project#231864); upstream passes this flag only to
+        # GSFormat.m, but applying it to the whole build is harmless.
+        NIX_CFLAGS_COMPILE = (old.NIX_CFLAGS_COMPILE or "")
+          + " -mllvm -enable-dfa-jump-thread=false";
       });
     })
   ];
