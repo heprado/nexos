@@ -87,7 +87,7 @@ in
   # Microsoft's keys keep Windows' boot manager and the NVIDIA GOP option
   # ROM trusted.
   boot.loader.systemd-boot.enable = false;
-  boot.loader.timeout = 10;
+  boot.loader.timeout = 3;
   boot.loader.limine = {
     enable = true;
     efiSupport = true;
