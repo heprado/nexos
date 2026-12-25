@@ -238,15 +238,16 @@ in
     '';
   };
 
-  # Steam and everything it launches run on the NVIDIA GPU, so games don't
-  # need `nvidia-offload %command%` each. Same variables nvidia-offload
-  # sets; __VK_LAYER_NV_optimus is the one that matters for Proton (DXVK
-  # and VKD3D are Vulkan).
+  # Keep the Steam client itself on the Intel GPU, but let games launched
+  # by it use NVIDIA. The Vulkan offload (__NV_PRIME_RENDER_OFFLOAD +
+  # __VK_LAYER_NV_optimus) covers Proton's DXVK/VKD3D games without
+  # forcing Steam's GLX client onto the dGPU; __GLX_VENDOR_LIBRARY_NAME is
+  # intentionally absent. Native OpenGL games can still use
+  # `nvidia-offload %command%` in their per-game launch options.
   programs.steam.package = pkgs.steam.override {
     extraEnv = {
       __NV_PRIME_RENDER_OFFLOAD = "1";
       __NV_PRIME_RENDER_OFFLOAD_PROVIDER = "NVIDIA-G0";
-      __GLX_VENDOR_LIBRARY_NAME = "nvidia";
       __VK_LAYER_NV_optimus = "NVIDIA_only";
       # Use Xwayland for Proton games; some games do not capture keyboard
       # input correctly with Wine's native Wayland driver.
