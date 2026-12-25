@@ -151,7 +151,10 @@ in
 
   hardware.nvidia = {
     modesetting.enable = true;
-    open = false; # TU117 (Turing) predates the open kernel module's support window
+    # Turing (GTX 1650) is supported by the open kernel modules. They still
+    # require the GSP firmware, which stays enabled.
+    open = true;
+    gsp.enable = true;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
     prime = {
       offload.enable = true;
