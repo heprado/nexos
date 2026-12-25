@@ -44,6 +44,17 @@ in
   # disk file when that fills. NixOS defaults: one zstd device at 50% of RAM.
   zramSwap.enable = true;
 
+  # Prefer the zram over the disk swap and don't read several pages ahead
+  # from compressed swap (page-cluster=0). Bound dirty pages so large
+  # copies/builds don't stall on the SATA SSD behind LUKS+btrfs
+  # (dirty_ratio=20% would allow ~6.4 GiB dirty on this 32 GiB machine).
+  boot.kernel.sysctl = {
+    "vm.swappiness" = 100;
+    "vm.page-cluster" = 0;
+    "vm.dirty_background_bytes" = 67108864; # 64 MiB
+    "vm.dirty_bytes" = 268435456; # 256 MiB
+  };
+
   # Quiet / normal / auto / game presets in a Noctalia bar widget, each setting the
   # firmware fan mode together with the power profile. The firmware's
   # default fan mode barely spins the fan up under load, and CPU and GPU
