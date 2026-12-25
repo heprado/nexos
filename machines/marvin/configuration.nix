@@ -178,8 +178,11 @@ in
   # with several floors and ceilings, GPU idle or busy; `-pl` is unsupported
   # on this GPU). So the fix is to never get that hot: cap the clock below the
   # throttle point from boot. Measured in WoW: uncapped it peaked at 89 C and
-  # latched; capped at 1150 MHz it holds ~1140 MHz and plateaus at 82 C with
-  # no throttling. Lower capMhz for more thermal headroom.
+  # latched; capped at 1150 MHz it held ~1140 MHz and plateaued at 82 C there.
+  # In a 10-minute Dota 2 session (2026-12-25, open modules) it stayed at
+  # 1140 MHz and the 50 W limit never dropped, but the GPU reached 85.2 C
+  # against the 87 C target while the CPU package hit 99 C, leaving only ~2 C
+  # of margin. 1050 MHz gives more thermal headroom; lower it again if needed.
   #
   # nvidia-persistenced keeps the driver (and so the clock lock) alive when no
   # program has the GPU open; the cap was only verified with it enabled.
@@ -195,7 +198,7 @@ in
   systemd.services.nvidia-clock-cap =
     let
       smi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi";
-      capMhz = 1150;
+      capMhz = 1050;
     in
     {
       description = "Cap the NVIDIA GPU clock below its thermal throttle point";
