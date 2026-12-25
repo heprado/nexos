@@ -106,7 +106,7 @@ Every host:
 - **Desktop**: Umbriel with the Noctalia shell (`modules/nixos/desktop.nix`), and the Noctalia greeter (on greetd) as the login screen. No SSH server.
 - **Dual boot with Windows**, each on its own disk and ESP. **Limine** is the boot menu: NixOS's generations, plus Windows chainloaded from its own ESP.
 - **Secure Boot** on, via [Limine](https://github.com/limine-bootloader/limine)'s NixOS module: Limine's EFI binary is signed with sbctl and carries the hash of its config, which carries the hash of every kernel and initrd (editor off). The keys live in `/var/lib/sbctl` (**back that directory up**: without it new generations can't be signed). They were enrolled with `sbctl enroll-keys --append --microsoft` on top of the firmware's existing db/KEK/dbx, so Windows (including its 2023 CA) and the NVIDIA option ROM stay trusted.
-- **ESP is only 512M**, and each initrd is ~210M (the NVIDIA driver is in it), so `boot.loader.limine.maxGenerations` stays at 2 at most. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
+- **ESP is only 512M**. The initrd only carries i915 (NVIDIA loads in stage 2), so space is much less tight; `boot.loader.limine.maxGenerations` is still conservatively capped at 2. If a rebuild fails with `No space left on device`, consecutive kernel/driver updates filled it.
 - **NVIDIA PRIME** offload (GTX 1650 + Intel iGPU); Umbriel renders on Intel, since it can't drive the Intel-wired panel otherwise; fullscreen games reach the NVIDIA-wired HDMI port through direct scanout.
 - **Gaming**: Steam, Lutris, MangoHud, PCSX2. AppImages (e.g. game recomps) run directly, through `appimage-run` via binfmt.
 

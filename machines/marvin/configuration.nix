@@ -93,9 +93,9 @@ in
     secureBoot.enable = true;
     panicOnChecksumMismatch = true;
     enableEditor = false;
-    # The ESP is only 512M and each initrd is ~210M (the NVIDIA module and
-    # its GSP firmware are in it, see boot.initrd.kernelModules below), so
-    # only two distinct kernel+initrd pairs fit.
+    # The ESP is only 512M. Two generations is a conservative cap now that
+    # the initrd no longer carries the NVIDIA driver (see
+    # boot.initrd.kernelModules below), so more would fit if wanted.
     maxGenerations = 2;
     # Windows, on the NVMe with its own ESP (~/codigos/win-install).
     # guid() is that ESP's PARTUUID (FAT has no filesystem GUID). Under
@@ -114,13 +114,12 @@ in
   };
 
   # Boot splash: the firmware's own logo (BGRT, Lenovo's) with a spinning
-  # NixOS snowflake under it. The firmware only ever lights up the laptop
-  # panel, so the menu above can't reach the HDMI monitor; Plymouth runs
-  # after the kernel's DRM drivers are up, so it can. The HDMI port is
-  # wired to NVIDIA, so its driver (not just i915) is loaded early in the
-  # initrd for Plymouth to see that output too. The Tama theme itself is
+  # NixOS snowflake under it on the laptop panel. The firmware only lights
+  # that panel, and only i915 is loaded in the initrd to keep it small;
+  # HDMI is wired to NVIDIA, whose driver loads in stage 2, so the splash
+  # stays off that output. The Tama theme itself is
   # modules/nixos/plymouth-tama (imported above).
-  boot.initrd.kernelModules = [ "i915" "nvidia" "nvidia_modeset" "nvidia_uvm" "nvidia_drm" ];
+  boot.initrd.kernelModules = [ "i915" ];
 
   # GPU: NVIDIA GTX 1650 (Turing/TU117) + Intel UHD (Comet Lake-H) hybrid
   # graphics, PRIME offload -- Intel iGPU stays the default renderer
