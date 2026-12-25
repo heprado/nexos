@@ -42,6 +42,7 @@
       gnustep-base = prev.gnustep-base.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [
           ../../patches/gnustep-base-clang-23.patch
+          ../../patches/gnustep-base-clang-23-block.patch
         ];
       });
     })
