@@ -39,6 +39,15 @@ in
   # NetworkManager itself still starts normally.
   systemd.services.NetworkManager-wait-online.enable = false;
 
+  # BBR helps large downloads/Remote Play over Wi-Fi, and disabling Wi-Fi
+  # power save lowers latency (at some battery cost).
+  boot.kernelModules = [ "tcp_bbr" ];
+  boot.kernel.sysctl = {
+    "net.core.default_qdisc" = "fq";
+    "net.ipv4.tcp_congestion_control" = "bbr";
+  };
+  networking.networkmanager.wifi.powersave = false;
+
   # zram as the first swap device (priority 5, above the 8 GiB swapfile's
   # -1), so the laptop swaps into compressed RAM and only falls back to the
   # disk file when that fills. NixOS defaults: one zstd device at 50% of RAM.
