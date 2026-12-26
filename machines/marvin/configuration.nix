@@ -28,6 +28,7 @@ in
     ../../modules/nixos/desktop.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/home-network.nix
+    ../../modules/nixos/wired-lan-isolation.nix
     ../../modules/nixos/plymouth-tama
     inputs.noctalia-ideapad-fan.nixosModules.default
   ];
