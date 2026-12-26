@@ -33,6 +33,10 @@ in
       FallbackDNS = [ ];
       # Ours answer for every domain.
       Domains = [ "~." ];
+      # Don't announce or answer on the LAN via LLMNR/mDNS; neither is needed
+      # and both are independent of the DNS-over-TLS above.
+      LLMNR = false;
+      MulticastDNS = false;
     };
   };
 
