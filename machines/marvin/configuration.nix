@@ -28,13 +28,16 @@ in
     ../../modules/nixos/desktop.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/home-network.nix
-    ../../modules/nixos/wired-lan-isolation.nix
     ../../modules/nixos/plymouth-tama
     inputs.noctalia-ideapad-fan.nixosModules.default
+    inputs.lan-isolation.nixosModules.default
   ];
 
-  # Wired-LAN inbound exceptions (MAC + source IP/port -> local port).
-  nexos.wiredLanIsolation.exceptions = import ./wired-lan-exceptions.nix;
+  # Per-interface LAN isolation and inbound exceptions.
+  services.lanIsolation = {
+    enable = true;
+    interfaces = import ./lan-exceptions.nix;
+  };
 
   networking.hostName = "marvin";
 

@@ -49,6 +49,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # Per-interface LAN isolation module with L2/L3 exception rules.
+    lan-isolation = {
+      url = "github:heprado/nixos-lan-isolation";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     helium-flake = {
       url = "github:oxcl/nix-flake-helium-browser";
       inputs.nixpkgs.follows = "nixpkgs";

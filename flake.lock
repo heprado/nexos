@@ -60,6 +60,26 @@
         "type": "github"
       }
     },
+    "lan-isolation": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798315401,
+        "narHash": "sha256-8F9qYQPJZjswJwJ3yFNFPh+T0Q7eLHukG4lLj6sGKdY=",
+        "owner": "heprado",
+        "repo": "nixos-lan-isolation",
+        "rev": "4e7ede9c24873c2eadaf8371b88ff09b4cb80ab4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "heprado",
+        "repo": "nixos-lan-isolation",
+        "type": "github"
+      }
+    },
     "monitor-settings": {
       "inputs": {
         "nixpkgs": [
@@ -173,6 +193,7 @@
         "disko": "disko",
         "helium-flake": "helium-flake",
         "home-manager": "home-manager",
+        "lan-isolation": "lan-isolation",
         "monitor-settings": "monitor-settings",
         "nixpkgs": "nixpkgs",
         "noctalia": "noctalia",
