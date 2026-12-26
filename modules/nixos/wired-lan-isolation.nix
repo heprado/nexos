@@ -22,9 +22,9 @@ let
     '') exceptions;
 
   ndOutRules = lib.concatMapStrings (e:
-    lib.optionalString (isV6 e) ''
-      ip6tables -w -A nexos-wired-out -d ${lib.escapeShellArg e.ip} -p icmpv6 --icmpv6-type 133:136 -j RETURN
-    '') exceptions;
+    lib.optionalString (isV6 e) (lib.concatMapStrings (t: ''
+      ip6tables -w -A nexos-wired-out -d ${lib.escapeShellArg e.ip} -p icmpv6 --icmpv6-type ${toString t} -j RETURN
+    '') [ 133 134 135 136 ])) exceptions;
 
   arpAllow = lib.concatMapStrings (e:
     lib.optionalString (!(isV6 e)) ''
@@ -117,7 +117,9 @@ let
     ip6tables -w -A nexos-wired-in ! -i "$iface" -j RETURN
     iptables -w -A nexos-wired-in -p udp --sport 67 --dport 68 -j RETURN
     ip6tables -w -A nexos-wired-in -p udp --sport 547 --dport 546 -j RETURN
-    ip6tables -w -A nexos-wired-in -p icmpv6 --icmpv6-type 133:136 -j RETURN
+    for ndtype in 133 134 135 136; do
+      ip6tables -w -A nexos-wired-in -p icmpv6 --icmpv6-type "$ndtype" -j RETURN
+    done
     if [ -n "$gw4" ]; then
       iptables -w -A nexos-wired-in -s "$gw4" -j RETURN
     fi
