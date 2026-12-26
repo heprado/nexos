@@ -261,15 +261,13 @@ in
     '';
   environment.sessionVariables.WLR_DRM_DEVICES = "/dev/dri/intel-igpu:/dev/dri/nvidia-dgpu";
 
-  # Streaming and discovery ports, only on the home Wi-Fi ("Tricks") and on
-  # a cable: marvin is a laptop, and on anyone else's Wi-Fi these stay
-  # closed. The wired profile isn't tied to one network -- it's what any
-  # cable in enp12s0 gets -- so a cable plugged in elsewhere opens them too.
-  # The modules that would open them everywhere are told not to.
+  # Streaming and discovery ports, only on the home Wi-Fi ("Tricks"). marvin
+  # is a laptop: on any other Wi-Fi -- and on any wired network, since the
+  # wired profile isn't tied to one network -- these stay closed. The modules
+  # that would open them everywhere are told not to.
   nexos.homeNetwork = {
     connections = [
       "b0efb593-69d3-47e9-915d-a293249fad3d" # Tricks (Wi-Fi)
-      "e4fb6299-a298-307e-b057-3b7137dec3fb" # Conexão cabeada 1 (enp12s0)
     ];
     allowedTCPPorts = [
       # Steam Remote Play.
