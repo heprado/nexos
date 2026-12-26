@@ -1,6 +1,35 @@
 { config, lib, pkgs, ... }:
 let
   iface = "enp12s0";
+  cfg = config.nexos.wiredLanIsolation;
+  exceptions = cfg.exceptions;
+
+  isV6 = e: lib.hasInfix ":" e.ip;
+  extraMacs = lib.concatStringsSep " " (map (e: e.mac) exceptions);
+
+  inRules = lib.concatMapStrings (e:
+    let
+      sport = lib.optionalString (e.sourcePort != null) " --sport ${toString e.sourcePort}";
+      cmd = if isV6 e then "ip6tables" else "iptables";
+    in ''
+      ${cmd} -w -A nexos-wired-in -s ${lib.escapeShellArg e.ip} -p ${e.protocol}${sport} --dport ${toString e.destinationPort} -m conntrack --ctstate NEW -j RETURN
+    '') exceptions;
+
+  outRules = lib.concatMapStrings (e:
+    let cmd = if isV6 e then "ip6tables" else "iptables";
+    in ''
+      ${cmd} -w -A nexos-wired-out -d ${lib.escapeShellArg e.ip} -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    '') exceptions;
+
+  ndOutRules = lib.concatMapStrings (e:
+    lib.optionalString (isV6 e) ''
+      ip6tables -w -A nexos-wired-out -d ${lib.escapeShellArg e.ip} -p icmpv6 --icmpv6-type 133:136 -j RETURN
+    '') exceptions;
+
+  arpAllow = lib.concatMapStrings (e:
+    lib.optionalString (!(isV6 e)) ''
+      ether type arp arp operation reply arp daddr ip == ${e.ip} accept
+    '') exceptions;
 
   # The gateway and the on-link prefixes are only known while the cable is
   # connected, so the chains are rebuilt on every firewall reload. The
@@ -69,7 +98,7 @@ let
     if [ -n "$gw4" ] && [ -z "$mac4" ]; then full_l2=0; fi
     if [ -n "$gw6" ] && [ -z "$mac6" ]; then full_l2=0; fi
     macs=""
-    for mac in "$mac4" "$mac6"; do
+    for mac in "$mac4" "$mac6" ${extraMacs}; do
       [ -n "$mac" ] || continue
       case " $macs " in
         *" $mac "*) ;;
@@ -95,6 +124,7 @@ let
     if [ -n "$gw6" ]; then
       ip6tables -w -A nexos-wired-in -s "$gw6" -j RETURN
     fi
+    ${inRules}
     iptables -w -A nexos-wired-in -j DROP
     ip6tables -w -A nexos-wired-in -j DROP
 
@@ -117,13 +147,15 @@ let
     if [ -n "$gw6" ]; then
       ip6tables -w -A nexos-wired-out -d "$gw6" -j RETURN
     fi
+    ${outRules}
+    ${ndOutRules}
     ip6tables -w -A nexos-wired-out -d fe80::/10 -j DROP
 
-    # L2: only the gateway MAC may exchange unicast frames with us.
-    # Broadcast/multicast still arrives (ARP/ND), but the output rules above
-    # make sure the host does not answer a peer's ARP/ND at L3. If a gateway
-    # MAC cannot be resolved, fall back to dropping ARP replies whose target
-    # protocol address is not the IPv4 gateway.
+    # L2: only the gateway and the exception MACs may exchange unicast
+    # frames with us. Broadcast/multicast still arrives (ARP/ND), but the
+    # output rules above make sure the host does not answer a peer's ARP/ND
+    # at L3. If a gateway MAC cannot be resolved, fall back to dropping ARP
+    # replies whose target protocol address is not allowed.
     if [ "$full_l2" = 1 ]; then
       ${pkgs.nftables}/bin/nft -f - <<EOF
 table netdev nexos_wired_l2 {
@@ -144,6 +176,7 @@ EOF
 table netdev nexos_wired_l2 {
   chain egress {
     type filter hook egress device "$iface" priority filter;
+    ${arpAllow}
     ether type arp arp operation reply arp daddr ip != $gw4 drop
   }
 }
@@ -175,28 +208,66 @@ EOF
   '';
 in
 {
-  networking.firewall.extraCommands = "${isolation} apply";
-  networking.firewall.extraStopCommands = "${isolation} stop";
+  options.nexos.wiredLanIsolation.exceptions = lib.mkOption {
+    type = lib.types.listOf (lib.types.submodule {
+      options = {
+        mac = lib.mkOption {
+          type = lib.types.str;
+          description = "Source MAC allowed at L2.";
+        };
+        ip = lib.mkOption {
+          type = lib.types.str;
+          description = "Source IP/CIDR allowed at L3 for inbound connections.";
+        };
+        protocol = lib.mkOption {
+          type = lib.types.enum [ "tcp" "udp" ];
+          default = "tcp";
+          description = "Transport protocol of the inbound rule.";
+        };
+        sourcePort = lib.mkOption {
+          type = lib.types.nullOr lib.types.port;
+          default = null;
+          description = "Source port to match; null means any.";
+        };
+        destinationPort = lib.mkOption {
+          type = lib.types.port;
+          description = "Local destination port on this host.";
+        };
+      };
+    });
+    default = [ ];
+    description = ''
+      Inbound exceptions to the wired gateway-only isolation. Each rule
+      allows L2 frames from the MAC, and L3 NEW connections from the IP to
+      the local destination port (optionally matching the source port).
+      Replies are allowed statefully; new outbound connections stay blocked.
+    '';
+  };
 
-  # Refresh the chains once the wired connection has its gateway/prefix.
-  # (The home-network dispatcher already reloads on up/down; this adds the
-  # DHCP and connectivity events that can change the addresses later.)
-  networking.networkmanager.dispatcherScripts = [
-    {
-      type = "basic";
-      source = pkgs.writeShellScript "nexos-wired-isolation-refresh" ''
-        case "''${2:-}" in
-          dhcp4-change | dhcp6-change)
-            [ "''${1:-}" = "${iface}" ] || exit 0
-            ;;
-          connectivity-change)
-            ;;
-          *)
-            exit 0
-            ;;
-        esac
-        ${config.systemd.package}/bin/systemctl --no-block reload firewall.service
-      '';
-    }
-  ];
+  config = {
+    networking.firewall.extraCommands = "${isolation} apply";
+    networking.firewall.extraStopCommands = "${isolation} stop";
+
+    # Refresh the chains once the wired connection has its gateway/prefix.
+    # (The home-network dispatcher already reloads on up/down; this adds the
+    # DHCP and connectivity events that can change the addresses later.)
+    networking.networkmanager.dispatcherScripts = [
+      {
+        type = "basic";
+        source = pkgs.writeShellScript "nexos-wired-isolation-refresh" ''
+          case "''${2:-}" in
+            dhcp4-change | dhcp6-change)
+              [ "''${1:-}" = "${iface}" ] || exit 0
+              ;;
+            connectivity-change)
+              ;;
+            *)
+              exit 0
+              ;;
+          esac
+          ${config.systemd.package}/bin/systemctl --no-block reload firewall.service
+        '';
+      }
+    ];
+  };
 }

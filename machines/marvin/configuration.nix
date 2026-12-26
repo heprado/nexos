@@ -33,6 +33,9 @@ in
     inputs.noctalia-ideapad-fan.nixosModules.default
   ];
 
+  # Wired-LAN inbound exceptions (MAC + source IP/port -> local port).
+  nexos.wiredLanIsolation.exceptions = import ./wired-lan-exceptions.nix;
+
   networking.hostName = "marvin";
 
   # Nothing on this laptop needs network-online.target at boot (no SSH, no
