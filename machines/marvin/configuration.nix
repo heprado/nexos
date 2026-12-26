@@ -174,54 +174,19 @@ in
   # past 87 C within a minute and throttles, and at ~90 C the firmware latches
   # the GPU in P8 (300 MHz, "SW Power Cap" + "SW Thermal Slowdown") under full
   # load. It stays there even back at 50 C, so the game stutters, and nothing
-  # short of a reboot cleared it (tried on 2026-11-14: `nvidia-smi -rgc/-lgc`
-  # with several floors and ceilings, GPU idle or busy; `-pl` is unsupported
-  # on this GPU). So the fix is to never get that hot: cap the clock below the
-  # throttle point from boot. Measured in WoW: uncapped it peaked at 89 C and
-  # latched; capped at 1150 MHz it held ~1140 MHz and plateaued at 82 C there.
-  # In a 10-minute Dota 2 session (2026-12-25, open modules) it stayed at
-  # 1140 MHz and the 50 W limit never dropped, but the GPU reached 85.2 C
-  # against the 87 C target while the CPU package hit 99 C, leaving only ~2 C
-  # of margin. 1050 MHz gives more thermal headroom; lower it again if needed.
-  #
-  # nvidia-persistenced keeps the driver (and so the clock lock) alive when no
-  # program has the GPU open; the cap was only verified with it enabled.
+  # short of a reboot cleared it. The clock cap that used to prevent it was
+  # removed on 2026-12-25 to observe the GPU without the cap. Keep
+  # nvidia-persistenced so the driver stays loaded when no program has the GPU
+  # open.
   hardware.nvidia.nvidiaPersistenced = true;
-  # Same driver-update trap as nvidia-clock-cap below: the new daemon can't
-  # talk to the old kernel module (2026-12-11, 620.73.04 -> 620.85.02), so
-  # restarting it on a switch fails the switch. Keep the old daemon running
-  # until the reboot, and skip -- not fail -- a start against the old module.
+  # A driver update changes the unit, but the running kernel module stays the
+  # old one until a reboot, so restarting the new daemon on a switch fails the
+  # switch. Keep the old daemon running until the reboot, and skip -- not fail
+  # -- a start against the old module.
   systemd.services.nvidia-persistenced = {
     restartIfChanged = false;
     serviceConfig.ExecCondition = nvidiaModuleMatches;
   };
-  systemd.services.nvidia-clock-cap =
-    let
-      smi = "${config.hardware.nvidia.package.bin}/bin/nvidia-smi";
-      capMhz = 1050;
-    in
-    {
-      description = "Cap the NVIDIA GPU clock below its thermal throttle point";
-      wantedBy = [ "multi-user.target" ];
-      after = [ "nvidia-persistenced.service" ];
-      wants = [ "nvidia-persistenced.service" ];
-      # A driver update changes this unit (new nvidia-smi path), but the
-      # running kernel module stays the old one until a reboot, so the new
-      # nvidia-smi fails with "Driver/library version mismatch" and the
-      # switch fails with it. Leave the cap that's already set alone on a
-      # switch; the next boot applies the new unit.
-      restartIfChanged = false;
-      serviceConfig = {
-        # If the unit gets started anyway (it was stopped or failed), skip
-        # it -- not fail -- while the loaded module isn't this driver.
-        ExecCondition = nvidiaModuleMatches;
-        Type = "oneshot";
-        RemainAfterExit = true;
-        ExecStart = "${smi} -lgc 300,${toString capMhz}";
-        # Stopping the service (rebuild, switch) leaves the GPU unlocked.
-        ExecStop = "-${smi} -rgc";
-      };
-    };
 
   # The firmware ships the i7-10750H (45 W design power) with PL1 = 60 W and
   # PL2 = 90 W, far more than this laptop's single heatpipe, shared with the
