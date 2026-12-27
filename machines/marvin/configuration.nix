@@ -33,11 +33,11 @@ in
     inputs.isolation.nixosModules.default
   ];
 
-  # Per-interface LAN isolation, inbound exceptions, and FQDN allowlist.
+  # Per-interface LAN isolation, inbound exceptions, and FQDN blocking.
   services.lanIsolation = {
     enable = true;
     mode = "allowlist"; # or "denylist"
-    allowedFqdns = import ./allowed-fqdns.nix;
+    blockedFqdns = import ./blocked-fqdns.nix;
     interfaces = import ./lan-exceptions.nix;
   };
 
