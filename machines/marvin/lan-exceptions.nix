@@ -1,8 +1,8 @@
 # Per-interface LAN rules for services.lanIsolation.
 #
-# The mode is selected in configuration.nix: blacklist means rules allow
-# traffic; whitelist means rules deny it. Every key is a configured interface.
-# In blacklist an empty list leaves only the gateway; in whitelist an empty
+# The mode is selected in configuration.nix: allowlist means rules allow
+# traffic; denylist means rules deny it. Every key is a configured interface.
+# In allowlist an empty list leaves only the gateway; in denylist an empty
 # list leaves the interface open. Each rule matches L2 `mac` and a new L3
 # connection from `ip` to the local `destinationPort` for `protocol`,
 # optionally matching the remote `sourcePort` (null = any).

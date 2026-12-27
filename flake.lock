@@ -67,11 +67,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798337159,
-        "narHash": "sha256-xiSSc7cjatyiphjuofdDD5kgbR3OjKwD0mpl0N0FsMw=",
+        "lastModified": 1798337388,
+        "narHash": "sha256-wXggQuHpW07XKo0cQFLbPYcNKOb+tKQ1tLau18jDsUI=",
         "owner": "heprado",
         "repo": "nixos-lan-isolation",
-        "rev": "7ca8fe892cdaa964c24e522776351ec390887c39",
+        "rev": "23e4f8aa8429997ed37db7386b02502b40830c69",
         "type": "github"
       },
       "original": {
