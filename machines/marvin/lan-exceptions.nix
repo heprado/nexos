@@ -1,10 +1,11 @@
-# Per-interface inbound exceptions to LAN isolation.
+# Per-interface LAN rules for services.lanIsolation.
 #
-# Every key is an isolated interface; an empty list means only the gateway
-# is allowed. Each rule allows L2 frames from `mac`, and new L3 connections
-# from `ip` to the local `destinationPort` for `protocol`, optionally matching
-# the remote `sourcePort` (null = any). Replies pass automatically; new
-# outbound connections to that host stay blocked.
+# The mode is selected in configuration.nix: blacklist means rules allow
+# traffic; whitelist means rules deny it. Every key is a configured interface.
+# In blacklist an empty list leaves only the gateway; in whitelist an empty
+# list leaves the interface open. Each rule matches L2 `mac` and a new L3
+# connection from `ip` to the local `destinationPort` for `protocol`,
+# optionally matching the remote `sourcePort` (null = any).
 {
   "enp12s0" = [
     # {

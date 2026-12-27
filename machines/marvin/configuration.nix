@@ -36,6 +36,7 @@ in
   # Per-interface LAN isolation and inbound exceptions.
   services.lanIsolation = {
     enable = true;
+    mode = "blacklist"; # or "whitelist"
     interfaces = import ./lan-exceptions.nix;
   };
 
