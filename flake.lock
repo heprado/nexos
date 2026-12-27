@@ -67,11 +67,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798346792,
-        "narHash": "sha256-bq42y5BY5MwBUazoBc4PzIzrpFr46kRvMUDbC9q+6kA=",
+        "lastModified": 1798353618,
+        "narHash": "sha256-vpgyFfQm5H6WZuNOZjTuVlRbfw2OAVzxY/wcmtKmU/c=",
         "owner": "heprado",
         "repo": "isolation",
-        "rev": "f8dd422116981b0d5193710e87d3e87b305386b1",
+        "rev": "bbf7acdd43d602eb44861df85e357f95b110d5fb",
         "type": "github"
       },
       "original": {
