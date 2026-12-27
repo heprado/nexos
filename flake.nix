@@ -49,9 +49,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Per-interface LAN isolation module with L2/L3 exception rules.
-    lan-isolation = {
-      url = "github:heprado/nixos-lan-isolation";
+    # Per-interface LAN isolation and FQDN blocking module.
+    isolation = {
+      url = "github:heprado/isolation";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

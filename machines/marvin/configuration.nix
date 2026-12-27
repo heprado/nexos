@@ -30,13 +30,14 @@ in
     ../../modules/nixos/home-network.nix
     ../../modules/nixos/plymouth-tama
     inputs.noctalia-ideapad-fan.nixosModules.default
-    inputs.lan-isolation.nixosModules.default
+    inputs.isolation.nixosModules.default
   ];
 
-  # Per-interface LAN isolation and inbound exceptions.
+  # Per-interface LAN isolation, inbound exceptions, and FQDN blocking.
   services.lanIsolation = {
     enable = true;
     mode = "allowlist"; # or "denylist"
+    blockedFqdns = import ./blocked-fqdns.nix;
     interfaces = import ./lan-exceptions.nix;
   };
 
