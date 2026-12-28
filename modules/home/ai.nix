@@ -1,9 +1,8 @@
-{ pkgs, config, osConfig, inputs, ... }:
+{ pkgs, config, osConfig, ... }:
 let
   agentsMd = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/agents/AGENTS.md";
   marvinPackages = if osConfig.networking.hostName == "marvin" then [
     pkgs.deepseek-harness
-    inputs.tucano.packages.${pkgs.stdenv.hostPlatform.system}.tucano
   ] else [ ];
 in
 {

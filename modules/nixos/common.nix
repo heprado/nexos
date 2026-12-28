@@ -32,27 +32,6 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  # nixpkgs' gnustep-base 1.29.0 configure test fails with clang 23
-  # ("does not appear to implement the -fconstant-string-class option"),
-  # which breaks unar. This is the upstream workaround from
-  # <https://github.com/gnustep/libs-base/issues/589>; drop the overlay
-  # once nixpkgs carries it.
-  nixpkgs.overlays = [
-    (final: prev: {
-      gnustep-base = prev.gnustep-base.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [
-          ../../patches/gnustep-base-clang-23.patch
-          ../../patches/gnustep-base-clang-23-block.patch
-        ];
-        # clang 23's DFA jump threading miscompiles GSPrivateFormat
-        # (llvm/llvm-project#231864); upstream passes this flag only to
-        # GSFormat.m, but applying it to the whole build is harmless.
-        NIX_CFLAGS_COMPILE = (old.NIX_CFLAGS_COMPILE or "")
-          + " -mllvm -enable-dfa-jump-thread=false";
-      });
-    })
-  ];
-
   # Hex dumps (`xxd file`, `xxd -r` to patch back), on every host and for
   # root too.
   environment.systemPackages = [ pkgs.xxd ];

@@ -93,11 +93,11 @@ in
   ];
   home-manager.users.henrique.programs.noctalia-ideapad-fan.enable = true;
 
-  # unar: free RAR (incl. RAR5) extractor, unlike unfree unrar.
+  # 7zz: free 7-Zip CLI, extracts RAR/RAR5 without unar's GNUstep stack.
   # sbctl: manages marvin's Secure Boot keys (see boot.loader.limine below).
   # nvtop: live GPU temperature/usage monitor (every GPU family).
   # nvidiaOffload: see the let block above.
-  environment.systemPackages = [ pkgs.unzip pkgs.unar pkgs.sbctl pkgs.nvtop pkgs.bubblewrap pkgs.socat nvidiaOffload ];
+  environment.systemPackages = [ pkgs.unzip pkgs._7zz pkgs.sbctl pkgs.nvtop pkgs.bubblewrap pkgs.socat nvidiaOffload ];
 
   # Lives here (not hardware-configuration.nix) since that file gets
   # wholesale-replaced by `nixos-generate-config` output during install,
