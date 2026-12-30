@@ -175,11 +175,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794066552,
-        "narHash": "sha256-KrAD7ttVWi+OfQSc4pqDE/imNiFOn0y1FHMM/D+HQPY=",
+        "lastModified": 1798607706,
+        "narHash": "sha256-2dtjtp4ztR9d41f1rUwRVFHfFmUsGSDtAO6fqKNMiOA=",
         "owner": "heprado",
         "repo": "noctalia-ideapad-fan",
-        "rev": "cecefd8f4d3fff6652f61ddc3fae5c93f3681b8f",
+        "rev": "f3b317aafeeaee4602a0ffeba144eee545f2e4fc",
         "type": "github"
       },
       "original": {
